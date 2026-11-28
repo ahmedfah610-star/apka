@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import type { Produkt } from "@/data/produkty";
 import { zdjecie } from "@/lib/zdjecia";
 import { formatCena } from "@/lib/filtrowanie";
-import { kosztDostawy, type MetodaDostawy } from "@/lib/dostawa";
+import { kosztDostawy, metodyOdNajtanszej } from "@/lib/dostawa";
 import { useDostawa } from "@/lib/dostawaKlient";
 import { WyborPaczkomatu, type Paczkomat } from "@/components/WyborPaczkomatu";
 import { WyborPunktu, type PunktOdbioru } from "@/components/WyborPunktu";
@@ -21,13 +21,8 @@ import { fakturaZZapisu, uzupelnijPuste, wczytajDane, zapamietajPoZamowieniu } f
 import { ZAMOWIENIA_WYLACZONE, KOMUNIKAT_PRZERWY } from "@/lib/sklep";
 
 /** Metody od najtańszej (przy równej cenie — kolejność z ustawień). */
-export function metodyOdNajtanszej(metody: MetodaDostawy[], suma: number, darmowaOd: number): MetodaDostawy[] {
-  return metody
-    .filter((m) => m.aktywna !== false)
-    .map((m, i) => ({ m, i, k: kosztDostawy(m, suma, darmowaOd) }))
-    .sort((a, b) => a.k - b.k || a.i - b.i)
-    .map((x) => x.m);
-}
+// Od najtańszej (przy remisie — kolejność z ustawień sklepu); wspólne z formularzem zamówienia.
+export { metodyOdNajtanszej };
 
 type Kod = { kod: string; rabat: number };
 

@@ -17,7 +17,7 @@ import { ZAMOWIENIA_WYLACZONE, KOMUNIKAT_PRZERWY } from "@/lib/sklep";
 import { PrzerwaTechniczna } from "@/components/PrzerwaTechniczna";
 import { PRODUKTY, znajdzProdukt, type Produkt } from "@/data/produkty";
 import { formatCena } from "@/lib/filtrowanie";
-import { kosztDostawy } from "@/lib/dostawa";
+import { kosztDostawy, metodyOdNajtanszej } from "@/lib/dostawa";
 import { useDostawa } from "@/lib/dostawaKlient";
 import { EdycjaDostaw } from "@/components/EdycjaDostaw";
 import { pobierzKatalog } from "@/lib/katalogKlient";
@@ -41,8 +41,8 @@ export default function StronaZamowienia() {
   const [katalog, setKatalog] = useState<Produkt[]>(PRODUKTY);
   // Metody dostawy z ustawień sklepu (ceny i opisy edytowane w trybie admina).
   const ustawieniaDostawy = useDostawa();
-  const metodyDostawy = ustawieniaDostawy.metody.filter((m) => m.aktywna !== false);
-  const [metodaId, setMetodaId] = useState(metodyDostawy[0]?.id ?? "");
+  // Pusty wybór = najtańsza dostawa dla tego koszyka (jak w „Kup teraz”); wybór klienta albo zapamiętany zostaje.
+  const [metodaId, setMetodaId] = useState("");
   const [paczkomat, setPaczkomat] = useState<Paczkomat | null>(null);
   // Punkt odbioru osobno dla każdej metody (punkt ORLEN nie może trafić do zamówienia DPD).
   const [punkty, setPunkty] = useState<Record<string, PunktOdbioru>>({});
@@ -143,6 +143,7 @@ export default function StronaZamowienia() {
   const pozycjeZDanymi = pozycje.map((poz) => ({ poz, produkt: znajdz(poz.id) })).filter((x) => x.produkt);
   const suma = pozycjeZDanymi.reduce((s, { poz, produkt }) => s + produkt!.cena * poz.ilosc, 0);
 
+  const metodyDostawy = metodyOdNajtanszej(ustawieniaDostawy.metody, suma, ustawieniaDostawy.darmowaOd);
   const metoda = metodyDostawy.find((m) => m.id === metodaId) ?? metodyDostawy[0];
   const punkt = metoda ? punkty[metoda.id] ?? null : null;
   const platnosc = PLATNOSCI[0];

@@ -230,3 +230,12 @@ describe("„Kup teraz” → serwer", () => {
     expect(p24[0].amount).toBe(4226); // 35 + 7,26 — bez kodu
   });
 });
+
+describe("formularz zamówienia z koszyka", () => {
+  it("dostawy od najtańszej — ta sama kolejność co w „Kup teraz”, wyłączone pominięte", async () => {
+    const { metodyOdNajtanszej } = await import("@/lib/dostawa");
+    const m = (id: string, cena: number, o = {}) => ({ id, nazwa: id, opis: "", cena, ...o }) as never;
+    const lista = [m("dpd-pickup", 11.5), m("kurier", 23.04), m("pocztex-punkt", 7.26), m("stara", 1, { aktywna: false })];
+    expect(metodyOdNajtanszej(lista, 35, 150).map((x: { id: string }) => x.id)).toEqual(["pocztex-punkt", "dpd-pickup", "kurier"]);
+  });
+});

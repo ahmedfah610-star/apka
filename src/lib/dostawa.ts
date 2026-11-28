@@ -170,3 +170,12 @@ export function najtanszaMetoda(u: UstawieniaDostawy): MetodaDostawy | null {
   const widoczne = u.metody.filter((m) => m.aktywna !== false);
   return widoczne.length ? widoczne.reduce((a, b) => (b.cena < a.cena ? b : a)) : null;
 }
+
+/** Aktywne metody dostawy od najtańszej dla danej kwoty koszyka (przy remisie — kolejność z ustawień). */
+export function metodyOdNajtanszej(metody: MetodaDostawy[], suma: number, darmowaOd: number = DARMOWA_DOSTAWA_OD): MetodaDostawy[] {
+  return metody
+    .filter((m) => m.aktywna !== false)
+    .map((m, i) => ({ m, i, k: kosztDostawy(m, suma, darmowaOd) }))
+    .sort((a, b) => a.k - b.k || a.i - b.i)
+    .map((x) => x.m);
+}
