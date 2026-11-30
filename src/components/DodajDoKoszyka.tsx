@@ -18,6 +18,7 @@ import { useDostawa } from "@/lib/dostawaKlient";
 import { kosztDostawy } from "@/lib/dostawa";
 import { ZAMOWIENIA_WYLACZONE } from "@/lib/sklep";
 import { useCenaZKodem } from "@/components/InfoPromocji";
+import { wKoszyku } from "@/lib/koszykStan";
 
 // Okno „Kup teraz” ładowane dopiero po kliknięciu — strona produktu się nie wydłuża.
 const KupTeraz = dynamic(() => import("@/components/KupTeraz").then((m) => m.KupTeraz), { ssr: false });
@@ -32,7 +33,7 @@ export const pozycjaPomiaru = (p: Produkt, ilosc = 1) => ({
 });
 
 export function DodajDoKoszyka({ produkt, onZmianaRozmiaru }: { produkt: Produkt; onZmianaRozmiaru?: (rozmiar: string | undefined) => void }) {
-  const { dodaj } = useKoszyk();
+  const { dodaj, pozycje } = useKoszyk();
   const maRozmiary = !!produkt.rozmiary && produkt.rozmiary.length > 0;
   const sr = produkt.stanRozmiary ?? null;
 
@@ -54,6 +55,10 @@ export function DodajDoKoszyka({ produkt, onZmianaRozmiaru }: { produkt: Produkt
   const [dodano, setDodano] = useState(false);
   const [blad, setBlad] = useState(false);
   const [kupTeraz, setKupTeraz] = useState(false);
+  // Wszystkie sztuki z magazynu są już w koszyku — kolejne „Dodaj” nic nie dodaje (zamiast blokady w koszyku).
+  const [limit, setLimit] = useState(false);
+  // Telefon: wybór rozmiaru prosto w dolnym pasku (bez przewijania do sekcji rozmiarów).
+  const [rozmiaryWPasku, setRozmiaryWPasku] = useState(false);
   const zamknijKupTeraz = useCallback(() => setKupTeraz(false), []);
 
   // „z kodem i dostawą od …” — cena z kodem naliczanym automatycznie (jak w „Kup teraz”) + najtańsza
@@ -102,8 +107,22 @@ export function DodajDoKoszyka({ produkt, onZmianaRozmiaru }: { produkt: Produkt
     setKupTeraz(true);
   }
 
+  function wybierzRozmiar(s: string) {
+    setRozmiar(s);
+    setBlad(false);
+    setLimit(false);
+    setRozmiaryWPasku(false);
+    // Opis produktu pokazuje wymiary wybranego rozmiaru.
+    window.dispatchEvent(new CustomEvent(ZDARZENIE_ROZMIARU, { detail: { rozmiar: s } }));
+  }
+
   function handleDodaj() {
     if (!wymagajRozmiaru()) return;
+    if (typeof dostepneTeraz === "number" && wKoszyku(pozycje, produkt.id, rozmiar) >= dostepneTeraz) {
+      setLimit(true);
+      setDodano(false);
+      return;
+    }
     dodaj(produkt.id, rozmiar, 1);
     pomiarProduktu("add_to_cart", { ...pozycjaPomiaru(produkt), rozmiar });
     licz(produkt.id, "k");
@@ -150,12 +169,7 @@ export function DodajDoKoszyka({ produkt, onZmianaRozmiaru }: { produkt: Produkt
                 <button
                   key={s}
                   title={brak ? "Wyprzedany — powiadomimy o dostępności" : st !== null ? `${st} szt.` : undefined}
-                  onClick={() => {
-                    setRozmiar(s);
-                    setBlad(false);
-                    // Opis produktu pokazuje wymiary wybranego rozmiaru.
-                    window.dispatchEvent(new CustomEvent(ZDARZENIE_ROZMIARU, { detail: { rozmiar: s } }));
-                  }}
+                  onClick={() => wybierzRozmiar(s)}
                   className={`relative min-w-[52px] rounded-lg border px-3.5 py-2.5 text-center text-[14px] font-bold transition-colors ${
                     brak
                       ? on
@@ -214,7 +228,14 @@ export function DodajDoKoszyka({ produkt, onZmianaRozmiaru }: { produkt: Produkt
       )}
       </div>
 
-      {dodano ? (
+      {limit ? (
+        <p className="mb-8 text-[14px] text-ink-2">
+          Masz już w koszyku wszystkie dostępne sztuki{rozmiar ? ` w rozmiarze ${rozmiar}` : ""} ({dostepneTeraz} szt.).{" "}
+          <Link href="/koszyk" className="text-ink underline underline-offset-2 hover:text-akcent">
+            Przejdź do koszyka →
+          </Link>
+        </p>
+      ) : dodano ? (
         <p className="mb-8 text-[14px] text-ink-2">
           ✓ Dodano do koszyka.{" "}
           <Link href="/koszyk" className="text-ink underline underline-offset-2 hover:text-akcent">
@@ -233,25 +254,58 @@ export function DodajDoKoszyka({ produkt, onZmianaRozmiaru }: { produkt: Produkt
         }`}
         aria-hidden={!pasekWidoczny}
       >
+        {rozmiaryWPasku && maRozmiary ? (
+          <div className="mb-2.5">
+            <p className="mb-2 text-[13px] font-bold text-ink">Wybierz rozmiar</p>
+            <div className="flex flex-wrap gap-2">
+              {produkt.rozmiary!.map((s) => {
+                const st = stanDla(s);
+                const brak = st !== null && st <= 0;
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    disabled={brak}
+                    onClick={() => wybierzRozmiar(s)}
+                    tabIndex={pasekWidoczny ? 0 : -1}
+                    className={`min-w-[48px] rounded-lg border px-3 py-2 text-[14px] font-bold ${
+                      brak ? "border-linia bg-szary/50 text-ink-2 line-through" : "border-linia-2 bg-white text-ink"
+                    }`}
+                  >
+                    {s}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-[18px] font-extrabold leading-tight text-ink">{formatCena(produkt.cena)} zł</p>
             <p className="truncate text-[12px] text-ink-2">
-              {dodano
+              {limit
+                ? "Wszystkie sztuki są już w koszyku"
+                : dodano
                 ? "✓ Dodano do koszyka"
                 : [zKodem ? `${formatCena(zKodem.cena)} zł z kodem` : null, maRozmiary ? (rozmiar ? `rozm. ${rozmiar}` : "wybierz rozmiar") : produkt.wiekLabel]
                     .filter(Boolean)
                     .join(" · ")}
             </p>
           </div>
-          {dodano ? (
+          {dodano || limit ? (
             <Link href="/koszyk" tabIndex={pasekWidoczny ? 0 : -1} className="rounded-xl bg-akcent px-5 py-3 text-[14.5px] font-bold text-white no-underline">
               Przejdź do koszyka
             </Link>
           ) : wybranyWyprzedany || (maRozmiary && !rozmiar) || ZAMOWIENIA_WYLACZONE ? (
             <button
               type="button"
-              onClick={wybranyWyprzedany ? () => sekcjaRozmiarow.current?.scrollIntoView({ behavior: "smooth", block: "center" }) : handleDodaj}
+              onClick={
+                wybranyWyprzedany
+                  ? () => sekcjaRozmiarow.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+                  : maRozmiary && !rozmiar
+                    ? () => setRozmiaryWPasku((v) => !v)
+                    : handleDodaj
+              }
               tabIndex={pasekWidoczny ? 0 : -1}
               className="rounded-xl bg-ink px-5 py-3 text-[14.5px] font-bold text-white"
             >

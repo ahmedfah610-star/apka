@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { PrzyciskPlatnosci } from "@/components/PrzyciskPlatnosci";
+import { useKoszyk } from "@/components/KoszykContext";
+import { odbierzKupione } from "@/lib/koszykPoZakupie";
 
 type Stan = "sprawdzam" | "oplacone" | "nieoplacone" | "anulowane" | "nieznany";
 
@@ -53,6 +55,14 @@ export function StatusPlatnosci({ id }: { id: string }) {
   useEffect(() => {
     sprawdz(PROBY);
   }, [sprawdz]);
+
+  // Wpłata potwierdzona → kupione rzeczy znikają z koszyka (tylko z tego zamówienia; „Kup teraz” koszyka nie dotyka).
+  const { usunKupione, gotowy } = useKoszyk();
+  useEffect(() => {
+    if (stan !== "oplacone" || !gotowy) return;
+    const kupione = odbierzKupione(id);
+    if (kupione?.length) usunKupione(kupione);
+  }, [stan, gotowy, id, usunKupione]);
 
   const numer = (
     <p className="mb-2 text-[14px] text-ink-2">

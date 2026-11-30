@@ -18,6 +18,7 @@ import { PrzerwaTechniczna } from "@/components/PrzerwaTechniczna";
 import { PRODUKTY, znajdzProdukt, type Produkt } from "@/data/produkty";
 import { formatCena } from "@/lib/filtrowanie";
 import { kosztDostawy, metodyOdNajtanszej } from "@/lib/dostawa";
+import { zapamietajKoszykDoOplaty } from "@/lib/koszykPoZakupie";
 import { useDostawa } from "@/lib/dostawaKlient";
 import { EdycjaDostaw } from "@/components/EdycjaDostaw";
 import { pobierzKatalog } from "@/lib/katalogKlient";
@@ -309,6 +310,8 @@ export default function StronaZamowienia() {
       zapamietajPoZamowieniu(zapamietaj, { dane, metodaId: metoda.id, paczkomat, punkt, faktura });
       // Płatność online → przekierowanie do Stripe (BLIK / Przelewy24 / karta).
       if (dane2.url) {
+        // Koszyk zdejmie strona powrotu, gdy serwer potwierdzi wpłatę (bez płatności zostaje).
+        if (dane2.id) zapamietajKoszykDoOplaty(String(dane2.id), pozycje);
         window.location.href = dane2.url;
         return;
       }

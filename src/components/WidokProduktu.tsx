@@ -28,7 +28,8 @@ export function WidokProduktu({ produkt, wszystkie }: { produkt: Produkt; wszyst
     <div className="overflow-x-clip pb-[76px] md:pb-0">
       <Nawigacja aktywna="produkty" />
 
-      <div className="mx-auto max-w-content px-4 py-2.5 md:px-12 md:pb-6 md:pt-6">
+      {/* Na telefonie bez okruszków — nazwa i cena mieszczą się wtedy na pierwszym ekranie (okruszki zostają w danych dla Google). */}
+      <div className="mx-auto hidden max-w-content px-4 py-2.5 md:block md:px-12 md:pb-6 md:pt-6">
         <p className="truncate text-[13px] text-ink-2">
           <Link href="/produkty" className="no-underline hover:text-akcent">
             Produkty

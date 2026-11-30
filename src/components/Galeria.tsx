@@ -211,7 +211,7 @@ export function Galeria({
         <div
           ref={tasma}
           {...zdarzenia}
-          className={`flex aspect-square snap-x snap-mandatory overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden ${
+          className={`flex h-[min(100vw,50svh)] snap-x snap-mandatory md:aspect-square md:h-auto overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden ${
             ciagnie ? "cursor-grabbing snap-none" : "md:cursor-grab"
           }`}
         >
@@ -263,7 +263,7 @@ export function Galeria({
       </div>
 
       {wiele ? (
-        <div className="mt-3 flex gap-2 overflow-x-auto px-4 pb-1 md:px-0 [&::-webkit-scrollbar]:hidden">
+        <div className="mt-3 hidden gap-2 overflow-x-auto px-4 pb-1 md:flex md:px-0 [&::-webkit-scrollbar]:hidden">
           {zdjecia.map((z, i) => (
             <button
               key={i}

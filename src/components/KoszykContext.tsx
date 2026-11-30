@@ -6,6 +6,8 @@ import { pobierzKatalog } from "@/lib/katalogKlient";
 import { useAuth } from "@/components/AuthContext";
 import { sbBrowser } from "@/lib/supabaseBrowser";
 import { aktywujKodAutomatyczny } from "@/lib/kodAutomatyczny";
+import { dopasujDoStanu } from "@/lib/koszykStan";
+import { odejmijKupione } from "@/lib/koszykPoZakupie";
 
 export interface PozycjaKoszyka {
   id: string;
@@ -23,6 +25,8 @@ interface KoszykCtx {
   liczbaSztuk: number;
   suma: number;
   usunieteNiedostepne: number; // ile pozycji zniknęło, bo produktu nie ma już w sklepie
+  zmniejszoneIlosci: number; // ile pozycji zmniejszono do stanu magazynu (np. 2 szt. przy 1 na stanie)
+  usunKupione: (kupione: PozycjaKoszyka[]) => void; // po opłaconym zamówieniu z koszyka
 }
 
 const Kontekst = createContext<KoszykCtx | null>(null);
@@ -51,6 +55,7 @@ export function KoszykProvider({ children }: { children: React.ReactNode }) {
   const zaladowanyUser = useRef<string | null>(null);
   const [katalog, setKatalog] = useState<Map<string, Produkt> | null>(null);
   const [usunieteNiedostepne, setUsunieteNiedostepne] = useState(0);
+  const [zmniejszoneIlosci, setZmniejszoneIlosci] = useState(0);
 
   // Katalog (~1,2 MB) tylko, gdy coś jest w koszyku — pusty koszyk nie ma czego sprawdzać.
   const jestCos = pozycje.length > 0;
@@ -64,9 +69,12 @@ export function KoszykProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!gotowe || !katalog) return;
     const zostaja = pozycje.filter((p) => katalog.has(p.id));
-    if (zostaja.length === pozycje.length) return;
-    setUsunieteNiedostepne((n) => n + pozycje.length - zostaja.length);
-    setPozycje(zostaja);
+    // Ilość ponad stan (np. podwójne kliknięcie przy 1 szt.) → do stanu, zamiast blokować zamówienie.
+    const { pozycje: poStanie, zmniejszone } = dopasujDoStanu(zostaja, katalog);
+    if (zostaja.length === pozycje.length && !zmniejszone) return;
+    if (zostaja.length !== pozycje.length) setUsunieteNiedostepne((n) => n + pozycje.length - zostaja.length);
+    if (zmniejszone) setZmniejszoneIlosci((n) => n + zmniejszone);
+    setPozycje(poStanie);
   }, [pozycje, katalog, gotowe]);
 
   // Wczytanie z localStorage po zamontowaniu (unikamy niezgodności SSR).
@@ -128,6 +136,10 @@ export function KoszykProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const usunKupione = useCallback((kupione: PozycjaKoszyka[]) => {
+    setPozycje((prev) => odejmijKupione(prev, kupione));
+  }, []);
+
   const usun = useCallback((id: string, rozmiar?: string) => {
     setPozycje((prev) => prev.filter((p) => !tenSam(p, id, rozmiar)));
   }, []);
@@ -154,7 +166,7 @@ export function KoszykProvider({ children }: { children: React.ReactNode }) {
     return { liczbaSztuk: szt, suma: s };
   }, [pozycje, katalog]);
 
-  const wartosc: KoszykCtx = { pozycje, gotowy: gotowe, dodaj, usun, ustawIlosc, wyczysc, liczbaSztuk, suma, usunieteNiedostepne };
+  const wartosc: KoszykCtx = { pozycje, gotowy: gotowe, dodaj, usun, ustawIlosc, wyczysc, liczbaSztuk, suma, usunieteNiedostepne, zmniejszoneIlosci, usunKupione };
   return <Kontekst.Provider value={wartosc}>{children}</Kontekst.Provider>;
 }
 

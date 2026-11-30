@@ -19,6 +19,7 @@ import { PrzerwaTechniczna } from "@/components/PrzerwaTechniczna";
 import { pobierzKatalog } from "@/lib/katalogKlient";
 import { pomiarKoszyka } from "@/lib/analityka";
 import { pozycjaPomiaru } from "@/components/DodajDoKoszyka";
+import { DobierzDoDarmowej } from "@/components/DobierzDoDarmowej";
 
 const ZAUFANIE = [
   { t: "Wysyłka w 1–2 dni robocze", o: "InPost, ORLEN, DPD, Pocztex, DHL" },
@@ -27,7 +28,7 @@ const ZAUFANIE = [
 ];
 
 export default function StronaKoszyka() {
-  const { pozycje, usun, ustawIlosc, usunieteNiedostepne } = useKoszyk();
+  const { pozycje, usun, ustawIlosc, usunieteNiedostepne, zmniejszoneIlosci } = useKoszyk();
   // Test: kod dodany automatycznie po włożeniu do koszyka — pokazujemy rabat już tutaj (serwer liczy go sam przy zamówieniu).
   const [kodAuto, setKodAuto] = useState<{ kod: string; procent: number } | null>(null);
   useEffect(() => {
@@ -102,6 +103,12 @@ export default function StronaKoszyka() {
             {usunieteNiedostepne === 1
               ? "Jeden produkt nie jest już dostępny w sklepie — usunęliśmy go z koszyka."
               : `${usunieteNiedostepne} produkty nie są już dostępne w sklepie — usunęliśmy je z koszyka.`}
+          </p>
+        ) : null}
+
+        {zmniejszoneIlosci > 0 && pozycjeZDanymi.length > 0 ? (
+          <p className="-mt-5 mb-6 rounded-lg bg-akcent-2 px-4 py-3 text-[14px] text-ink">
+            Zmniejszyliśmy ilość do liczby sztuk na stanie — możesz od razu przejść do zamówienia.
           </p>
         ) : null}
 
@@ -233,6 +240,10 @@ export default function StronaKoszyka() {
                   </div>
                 ))}
               </div>
+
+              {katalogGotowy && doDarmowej > 0 ? (
+                <DobierzDoDarmowej katalog={katalog} koszyk={pozycjeZDanymi as { poz: { id: string; rozmiar?: string }; produkt: Produkt }[]} brakuje={doDarmowej} />
+              ) : null}
 
               <Link href="/produkty" className="mt-4 inline-flex items-center gap-1.5 text-[13.5px] text-ink-2 no-underline hover:text-akcent">
                 ← Kontynuuj zakupy
