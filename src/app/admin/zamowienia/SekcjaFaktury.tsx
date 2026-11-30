@@ -338,7 +338,7 @@ export function SekcjaFaktury({ z, onZmiana }: { z: ZamowienieFaktury; onZmiana:
           <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-szary p-1 text-[12.5px] font-semibold md:grid-cols-4">
             {(["faktura", "korekta", "dowod", "inny"] as TypDokumentu[]).map((t) => (
               <button key={t} type="button" onClick={() => setTyp(t)} className={`rounded-md py-1.5 ${typ === t ? "bg-white shadow-sm" : "text-ink-2 hover:text-ink"}`}>
-                {t === "faktura" ? "Faktura VAT" : t === "korekta" ? "Korekta" : t === "dowod" ? "Dowód zakupu" : "Inny dokument"}
+                {t === "faktura" ? "Faktura" : t === "korekta" ? "Korekta" : t === "dowod" ? "Dowód zakupu" : "Inny dokument"}
               </button>
             ))}
           </div>

@@ -199,7 +199,7 @@ function blokFaktury(k: DaneMaila["klient"], dlaSklepu: boolean): string {
       <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${M.ink3};margin-bottom:6px">Faktura ${f.typ === "firma" ? "na firmę" : "imienna"}</div>
       ${nabywca.join("<br>")}
       ${f.uwagi ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid ${M.linia}"><span style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${M.ink3}">Uwagi do faktury</span><br><span style="color:${M.ink}">${esc(f.uwagi)}</span></div>` : ""}
-      <div style="margin-top:10px;font-size:12.5px;color:${M.ink2}">${dlaSklepu ? "Wystaw fakturę i wyślij ją z panelu: Zamówienia → szczegóły → Faktura i dokumenty." : "Fakturę wyślemy e-mailem w ciągu 2 dni roboczych od wysyłki paczki."}</div>
+      <div style="margin-top:10px;font-size:12.5px;color:${M.ink2}">${dlaSklepu ? "Wystaw fakturę i wyślij ją z panelu: Zamówienia → szczegóły → Faktura i dokumenty." : "Fakturę (bez VAT — nie jesteśmy czynnym podatnikiem VAT) wyślemy e-mailem w ciągu 2 dni roboczych od wysyłki paczki."}</div>
     </td></tr>
   </table>`;
 }

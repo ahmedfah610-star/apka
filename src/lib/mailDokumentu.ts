@@ -74,10 +74,10 @@ export function mailDokumentuHtml(d: DaneMailaDokumentu): string {
     emoji = "🧾";
     naglowek = "Faktura do Twojego zamówienia";
     intro = `${czesc}W załączniku przesyłamy fakturę do zamówienia ${zam} z ${esc(dzien(d.dataZamowienia))}.`;
-    wiersze = [["Dokument", "Faktura VAT"]];
+    wiersze = [["Dokument", "Faktura (bez VAT — sprzedawca zwolniony z VAT)"]];
     if (d.numer) wiersze.push(["Numer", esc(d.numer)]);
     if (d.ksef) wiersze.push(["Numer KSeF", esc(d.ksef)]);
-    wiersze.push(["Kwota brutto", zl(d.razem)]);
+    wiersze.push(["Kwota", zl(d.razem)]);
     if (nabywca) wiersze.push(["Nabywca", nabywca]);
     koniec = `${d.ksef ? "Fakturę wystawiliśmy w Krajowym Systemie e-Faktur (KSeF), a plik PDF to jej wizualizacja. " : ""}Coś się nie zgadza na fakturze? Odpisz na tego maila — poprawimy.`;
   } else if (d.typ === "korekta") {

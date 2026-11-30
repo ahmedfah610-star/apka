@@ -11,7 +11,7 @@ export default function Regulamin() {
     <StronaInfo
       tytul="Regulamin sklepu internetowego bobas-shopping"
       wstep="Regulamin określa zasady korzystania ze sklepu, składania zamówień, płatności, dostawy, prawa odstąpienia od umowy oraz postępowania reklamacyjnego."
-      aktualizacja="4 sierpnia 2026"
+      aktualizacja="30 listopada 2026"
     >
       <DaneSprzedawcy />
 
@@ -71,8 +71,10 @@ export default function Regulamin() {
           do zawarcia umowy w rozumieniu art. 71 Kodeksu cywilnego.
         </p>
         <p>
-          Wszystkie ceny podane w Sklepie są cenami brutto (zawierają podatek VAT) i wyrażone są w złotych polskich. Cena
-          Towaru nie zawiera kosztów dostawy, które wskazywane są odrębnie w trakcie składania Zamówienia.
+          Sprzedawca nie jest czynnym podatnikiem VAT — korzysta ze zwolnienia podmiotowego z VAT (art. 113 ust. 1 ustawy
+          z dnia 11 marca 2004 r. o podatku od towarów i usług). Ceny podane w Sklepie są cenami końcowymi, które płaci
+          Klient, nie zawierają podatku VAT i wyrażone są w złotych polskich. Cena Towaru nie zawiera kosztów dostawy, które
+          wskazywane są odrębnie w trakcie składania Zamówienia.
         </p>
         <p>
           W przypadku obniżenia ceny Towaru, obok informacji o obniżonej cenie prezentujemy najniższą cenę tego Towaru, która
@@ -134,7 +136,8 @@ export default function Regulamin() {
           Zamówienia może skutkować jego anulowaniem.
         </p>
         <p>
-          Na życzenie Klienta Sprzedawca wystawia fakturę. Chęć otrzymania faktury oraz dane do jej wystawienia (dla firmy:
+          Na życzenie Klienta Sprzedawca wystawia fakturę bez VAT (Sprzedawca korzysta ze zwolnienia podmiotowego z VAT,
+          o którym mowa w §4). Chęć otrzymania faktury oraz dane do jej wystawienia (dla firmy:
           nazwa, NIP i adres; dla osoby prywatnej: imię, nazwisko i adres) Klient podaje, zaznaczając pole „Chcę fakturę”
           w formularzu Zamówienia, albo przekazuje Sprzedawcy drogą e-mailową. Sprzedawca przesyła fakturę na adres e-mail
           Klienta w ciągu 2 dni roboczych od wysłania Zamówienia. Faktury dla przedsiębiorców wystawiane są w Krajowym

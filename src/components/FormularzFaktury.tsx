@@ -229,7 +229,8 @@ export function FormularzFaktury({
           </p>
 
           <p className="mt-2 rounded-lg bg-szary px-3 py-2.5 text-[12px] leading-relaxed text-ink-2">
-            Fakturę wystawimy i wyślemy na e-mail w ciągu <strong className="text-ink">2 dni roboczych</strong> od wysyłki paczki. Znajdziesz ją też w
+            Wystawiamy <strong className="text-ink">faktury bez VAT</strong> — sklep nie jest czynnym podatnikiem VAT (zwolnienie z VAT),
+            więc na fakturze nie ma podatku do odliczenia. Fakturę wystawimy i wyślemy na e-mail w ciągu <strong className="text-ink">2 dni roboczych</strong> od wysyłki paczki. Znajdziesz ją też w
             zakładce Moje zamówienia (dla zalogowanych).
           </p>
         </div>

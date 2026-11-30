@@ -43,7 +43,7 @@ export interface DokumentZamowienia {
 }
 
 export const NAZWY_DOKUMENTOW: Record<TypDokumentu, string> = {
-  faktura: "Faktura VAT",
+  faktura: "Faktura", // bez VAT — sprzedawca korzysta ze zwolnienia podmiotowego (nie jest czynnym podatnikiem VAT)
   korekta: "Faktura korygująca",
   dowod: "Dowód zakupu",
   inny: "Dokument",
