@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Produkt } from "@/data/produkty";
 import { dopasujDoStanu, dostepneSztuki, wKoszyku } from "@/lib/koszykStan";
-import { propozycjeDoDarmowej } from "@/lib/dobierz";
+import { ocenaPropozycji, propozycjeDoDarmowej } from "@/lib/dobierz";
 import { odbierzKupione, odejmijKupione, zapamietajKoszykDoOplaty } from "@/lib/koszykPoZakupie";
 
 const P = (id: string, o: Partial<Produkt> = {}): Produkt =>
@@ -34,29 +34,44 @@ describe("koszyk a stan magazynu (1 szt. w rozmiarze)", () => {
 });
 
 describe("dobierz do darmowej dostawy", () => {
-  const wKoszyku = P("body", { cena: 40, rozmiary: ["62", "68"], stanRozmiary: { "62": 2, "68": 1 }, model: "body" });
+  const foto = (n: number) => Array.from({ length: n }, (_, i) => `https://x/${i}.jpg`);
+  const wKoszyku = P("body", { cena: 40, rozmiary: ["62", "68"], stanRozmiary: { "62": 2, "68": 1 }, model: "body", zdjecia: foto(3) });
   const koszyk = [{ poz: { id: "body", rozmiar: "62" }, produkt: wKoszyku }];
   const katalog = [
     wKoszyku,
-    P("czapka", { cena: 15, rozmiary: ["62"], stanRozmiary: { "62": 1 } }),
-    P("spioch", { cena: 115, rozmiary: ["62"], stanRozmiary: { "62": 2 } }),
-    P("komplet-a", { cena: 112, rozmiary: ["62", "68"], stanRozmiary: { "62": 1, "68": 1 }, model: "komplet" }),
-    P("komplet-b", { cena: 112, rozmiary: ["62"], stanRozmiary: { "62": 1 }, model: "komplet" }), // drugi kolor tego samego modelu
-    P("komplet-c", { cena: 112, nazwa: "komplet-a", rozmiary: ["62"], stanRozmiary: { "62": 1 } }), // ta sama nazwa, osobna oferta
-    P("tylko-74", { cena: 120, rozmiary: ["74"], stanRozmiary: { "74": 3 } }), // nie ma rozmiaru z koszyka
-    P("wyprzedane-62", { cena: 125, rozmiary: ["62"], stanRozmiary: { "62": 0 } }),
-    P("body-inny-kolor", { cena: 110, rozmiary: ["62"], stanRozmiary: { "62": 1 }, model: "body" }), // ten sam model co w koszyku
-    P("sweter", { cena: 130, kategoria: "dorosli", rozmiary: ["L"], stanRozmiary: { L: 1 } }), // inny dział
-    P("ukryte", { cena: 111, rozmiary: ["62"], stanRozmiary: { "62": 1 }, ukryty: true }),
+    P("czapka", { cena: 15, rozmiary: ["62"], stanRozmiary: { "62": 1 }, zdjecia: foto(1) }), // tania, 1 zdjęcie
+    P("spioch", { cena: 115, rozmiary: ["62"], stanRozmiary: { "62": 2 }, zdjecia: foto(2) }), // droga, słaba galeria
+    P("komplet-a", { cena: 112, rozmiary: ["62", "68"], stanRozmiary: { "62": 1, "68": 1 }, model: "komplet", zdjecia: foto(5) }), // droga + galeria
+    P("komplet-b", { cena: 112, rozmiary: ["62"], stanRozmiary: { "62": 1 }, model: "komplet", zdjecia: foto(5) }), // drugi kolor tego samego modelu
+    P("komplet-c", { cena: 112, nazwa: "komplet-a", rozmiary: ["62"], stanRozmiary: { "62": 1 }, zdjecia: foto(5) }), // ta sama nazwa, osobna oferta
+    P("tania-galeria", { cena: 20, rozmiary: ["62"], stanRozmiary: { "62": 3 }, zdjecia: foto(6) }),
+    P("srednia-1foto", { cena: 90, rozmiary: ["62"], stanRozmiary: { "62": 3 }, zdjecia: foto(1) }),
+    P("al-m-wmepdp", { cena: 130, rozmiary: ["62"], stanRozmiary: { "62": 1 }, zdjecia: foto(8) }), // wyłączony z reklam (koszt bez sprzedaży)
+    P("tylko-74", { cena: 120, rozmiary: ["74"], stanRozmiary: { "74": 3 }, zdjecia: foto(8) }), // nie ma rozmiaru z koszyka
+    P("wyprzedane-62", { cena: 125, rozmiary: ["62"], stanRozmiary: { "62": 0 }, zdjecia: foto(8) }),
+    P("body-inny-kolor", { cena: 110, rozmiary: ["62"], stanRozmiary: { "62": 1 }, model: "body", zdjecia: foto(8) }), // ten sam model co w koszyku
+    P("sweter", { cena: 130, kategoria: "dorosli", rozmiary: ["L"], stanRozmiary: { L: 1 }, zdjecia: foto(8) }), // inny dział
+    P("ukryte", { cena: 111, rozmiary: ["62"], stanRozmiary: { "62": 1 }, ukryty: true, zdjecia: foto(8) }),
   ];
 
-  it("najpierw najtańsze, które same domykają próg; rozmiar z koszyka; jeden kolor z modelu", () => {
+  it("tylko droższe (co najmniej środkowa cena w dziale), najpierw z porządną galerią; zawsze rozmiar z koszyka", () => {
     const l = propozycjeDoDarmowej(katalog, koszyk, 110);
     expect(l.map((x) => [x.produkt.id, x.rozmiar])).toEqual([
-      ["komplet-a", "62"],
-      ["spioch", "62"],
-      ["czapka", "62"],
+      ["komplet-a", "62"], // 112 zł, 5 zdjęć
+      ["spioch", "62"], // 115 zł, ale 2 zdjęcia — niżej
     ]);
+  });
+
+  it("tańsze tylko awaryjnie, gdy droższych w tym rozmiarze jest mniej niż 2 — wtedy najpierw z lepszą galerią", () => {
+    const bezDrogich = katalog.filter((p) => !["spioch", "komplet-a", "komplet-b", "komplet-c"].includes(p.id));
+    const l = propozycjeDoDarmowej(bezDrogich, koszyk, 110);
+    expect(l.map((x) => x.produkt.id)).toEqual(["tania-galeria", "srednia-1foto", "czapka"]);
+  });
+
+  it("ręcznie wybrane zdjęcie reklamowe i pełna galeria podnoszą ocenę", () => {
+    const p = P("x", { cena: 50, zdjecia: foto(6) });
+    expect(ocenaPropozycji(p, true) - ocenaPropozycji(p, false)).toBe(20);
+    expect(ocenaPropozycji(p, false)).toBeGreaterThan(ocenaPropozycji(P("y", { cena: 50, zdjecia: foto(1) }), false));
   });
 
   it("nic, gdy próg osiągnięty albo koszyk pusty", () => {
