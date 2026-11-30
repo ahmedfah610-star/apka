@@ -143,6 +143,12 @@ export function tytulGoogle(
     t = `${t} na zimę`;
   }
 
+  // Swetry męskie rozpinane = kardigany. „kardigan męski” to ok. 4,4 tys. wyszukiwań/mies. (Planer, XI 2026),
+  // a słowo nie padało w żadnej nazwie — Zakupy Google dopasowują głównie po tytule.
+  if (p.kategoria === "dorosli" && /sweter/.test(x) && /rozpina/.test(x) && !/kardigan/.test(x)) {
+    t = `Kardigan – ${t}`;
+  }
+
   const dopiski: string[] = [];
   // Kolor — wyłącznie potwierdzony na zdjęciu i niezmieniony od sprawdzenia.
   const k = p.kolor && zweryfikowane[p.id] === p.kolor ? kolorDoTytulu(p.kolor) : null;

@@ -31,7 +31,7 @@ describe("tytuł dla Google", () => {
     const czapka = P({ nazwa: "Czapka dzianiny pomponem Przejściowa", rozmiary: ["26-30 cm"] });
     expect(tytulGoogle(czapka, "26-30 cm", {}, new Set())).toBe("Czapka dzianiny pomponem przejściowa dla niemowlaka – rozm. 26-30 cm");
     const sweter = P({ nazwa: "Sweter męski rozpinany półgolf klasyczny fason", opis: "Cienki, lekki sweter", kategoria: "dorosli", rozmiary: ["L"] });
-    expect(tytulGoogle(sweter, "L", {}, new Set())).toBe("Sweter męski cienki rozpinany półgolf klasyczny fason – rozm. L");
+    expect(tytulGoogle(sweter, "L", {}, new Set())).toBe("Kardigan – Sweter męski cienki rozpinany półgolf klasyczny fason – rozm. L");
   });
 
   it("nie dubluje koloru ani rozmiaru, gdy są już w nazwie", () => {

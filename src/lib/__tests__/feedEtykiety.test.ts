@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etykietyReklamowe, sztukNaStanie, zdjeciaDoReklamy } from "@/lib/feedEtykiety";
+import { etykietyReklamowe, sztukNaStanie, tytulGoogle, zdjeciaDoReklamy } from "@/lib/feedEtykiety";
 import { ZDJECIA_REKLAMOWE } from "@/data/zdjeciaReklamowe";
 
 // Etykiety do kampanii Google Ads: reklamujemy droższe produkty z zapasem, osobno dziecięce i męskie.
@@ -58,5 +58,18 @@ describe("tytuł do pliku Google", () => {
     );
     expect(tytulDoFeedu({ nazwa: "Sweterek dla chłopca", opis, kategoria: "chlopcy" })).toBe("Sweterek dla chłopca");
     expect(tytulDoFeedu({ nazwa: "Sweter męski rozpinany", opis: "Gruby, ciepły sweter", kategoria: "dorosli" })).toBe("Sweter męski rozpinany");
+  });
+});
+
+describe("tytulGoogle — kardigany", () => {
+  const baza = { id: "x1", opis: "", kolor: undefined, rozmiary: ["M", "L"] } as never;
+  it("sweter męski rozpinany dostaje słowo „Kardigan” na początku", () => {
+    const t = tytulGoogle({ ...(baza as object), nazwa: "Sweter męski rozpinany półgolf klasyczny fason", kategoria: "dorosli" } as never, "L", {}, new Set());
+    expect(t.startsWith("Kardigan – ")).toBe(true);
+    expect(t).toContain("rozpinany");
+  });
+  it("sweter bez zamka/guzików i ubranka dziecięce bez zmian", () => {
+    expect(tytulGoogle({ ...(baza as object), nazwa: "Golf męski cienki sweter", kategoria: "dorosli" } as never, "L", {}, new Set())).not.toContain("Kardigan");
+    expect(tytulGoogle({ ...(baza as object), nazwa: "Sweterek rozpinany dla chłopca", kategoria: "chlopcy" } as never, "92", {}, new Set())).not.toContain("Kardigan");
   });
 });
