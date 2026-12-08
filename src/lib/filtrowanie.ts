@@ -20,7 +20,30 @@ const ZAMIENNIKI: Record<string, string[]> = {
   getry: ["getry", "legginsy"],
   bezrekawnik: ["bezrekawnik", "kamizelka"],
   sweter: ["sweter", "sweterek", "sweterkowa"],
+  chrzest: ["chrzest", "chrztu", "chrzcin", "chrzcie"],
+  chrztu: ["chrzest", "chrztu", "chrzcin", "chrzcie"],
+  chrzciny: ["chrzest", "chrztu", "chrzcin", "chrzcie"],
 };
+
+// Słowo z zapytania = kilka warunków naraz (każdy wiersz musi pasować): „kardigan" to sweter
+// rozpinany (nie bluza rozpinana). Nazwa z samym „kardigan" też pasuje do obu warunków.
+const KARDIGAN = [["kardigan", "kardigany", "sweter", "sweterek"], ["kardigan", "kardigany", "rozpinany"]];
+const FRAZY: Record<string, string[][]> = { kardigan: KARDIGAN, kardigany: KARDIGAN, kardiganu: KARDIGAN, kardiganow: KARDIGAN };
+
+// Czego nie mamy w ofercie, a klientki tego szukają — przy braku wyników podsuwamy podobne rzeczy.
+const PODOBNE_GDY_BRAK: [RegExp, string[]][] = [
+  [/^rajstop/, ["legginsy", "getry", "skarpetki"]],
+  [/^kurt/, ["kamizelka", "ocieplany", "polar"]],
+  [/^(kombinezon|kombinezn)/, ["ocieplany", "pajacyk", "kamizelka"]],
+  [/^(rekawicz|szalik|komin)/, ["czapka", "skarpetki"]],
+  [/^(pizam|spiwor|kocyk)/, ["pajacyk", "polspiochy", "body"]],
+];
+
+/** Podobne rzeczy do podsunięcia, gdy fraza nic nie znalazła (null = brak dopasowanej podpowiedzi). */
+export function podobneGdyBrak(fraza: string): string[] | null {
+  for (const t of tokeny(fraza)) for (const [wzor, podobne] of PODOBNE_GDY_BRAK) if (wzor.test(t)) return podobne;
+  return null;
+}
 
 function normalizuj(s: string): string {
   return s
@@ -67,13 +90,32 @@ function tokenPasuje(pt: string, qt: string): boolean {
 function slowaZapytania(fraza: string): string[][] {
   return tokeny(fraza)
     .filter((t) => !STOP.has(t) && t !== "tshirt")
-    .map((t) => ZAMIENNIKI[t] ?? [t]);
+    .flatMap((t) => FRAZY[t] ?? [ZAMIENNIKI[t] ?? [t]]);
+}
+
+// „…sweter pod marynarkę kurtkę" — słowa po „pod" mówią, z czym nosić, a nie czym produkt jest.
+// Pomijamy do dwóch słów po „pod" (golf nie wyskakuje na „kurtka"), spójników nie licząc.
+const SPOJNIKI = new Set(["i", "oraz", "lub", "albo", "czy"]);
+function bezPod(t: string[]): string[] {
+  const wynik: string[] = [];
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] !== "pod") {
+      wynik.push(t[i]);
+      continue;
+    }
+    // „pod kurtkę i marynarkę" — spójniki nie liczą się do dwóch pomijanych słów.
+    for (let pominiete = 0; pominiete < 2 && i + 1 < t.length; ) {
+      i++;
+      if (!SPOJNIKI.has(t[i])) pominiete++;
+    }
+  }
+  return wynik;
 }
 
 // Pola „mocne" (to, czym produkt JEST) i opis (tylko awaryjnie, gdy nic innego nie pasuje).
 function tokenyMocne(p: Produkt): string[] {
-  return tokeny(
-    [p.nazwa, p.kategoria, SYNONIMY[p.kategoria], p.wiekLabel, p.kolor ?? "", p.badge ?? "", (p.rozmiary ?? []).join(" ")].join(" "),
+  return bezPod(
+    tokeny([p.nazwa, p.kategoria, SYNONIMY[p.kategoria], p.wiekLabel, p.kolor ?? "", p.badge ?? "", (p.rozmiary ?? []).join(" ")].join(" ")),
   );
 }
 
@@ -96,7 +138,7 @@ const SLOWA_ZESTAW = new Set([
 export function trafnoscFrazy(p: Produkt, fraza: string): number {
   const q = slowaZapytania(fraza);
   if (q.length === 0) return 0;
-  const nazwaTok = tokeny(p.nazwa);
+  const nazwaTok = bezPod(tokeny(p.nazwa));
   let wynik = 0;
   for (const warianty of q) {
     let najlepszy = 1; // trafienie poza nazwą (kolor, rozmiar, kategoria, opis) — słabsze
@@ -129,7 +171,7 @@ export function pasujeFraza(p: Produkt, fraza: string): boolean {
 export function pasujeFrazaWOpisie(p: Produkt, fraza: string): boolean {
   const zapytanie = slowaZapytania(fraza);
   if (zapytanie.length === 0) return true;
-  return pasuje([...tokenyMocne(p), ...tokeny(p.opis ?? "")], zapytanie);
+  return pasuje([...tokenyMocne(p), ...bezPod(tokeny(p.opis ?? ""))], zapytanie);
 }
 
 /** Czy dowolny tekst (np. nazwa kolekcji) zawiera wszystkie słowa frazy. */

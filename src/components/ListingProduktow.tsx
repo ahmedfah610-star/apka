@@ -13,6 +13,7 @@ import { zProgiem } from "@/lib/dostawa";
 import { KATEGORIE_LABEL, PRODUKTY, type Produkt } from "@/data/produkty";
 import {
   filtrujProdukty,
+  podobneGdyBrak,
   wyszukaj,
   ZAKRESY_CENY,
   type FiltrKategoria,
@@ -486,12 +487,14 @@ function Listing({ poczatkowe }: { poczatkowe?: Produkt[] }) {
               </p>
               <p className="text-[14px]">
                 {fraza
-                  ? "Sprawdź pisownię albo spróbuj jednego słowa, np.:"
+                  ? podobneGdyBrak(fraza)
+                    ? "Tego akurat nie mamy w ofercie. Zobacz podobne:"
+                    : "Sprawdź pisownię albo spróbuj jednego słowa, np.:"
                   : "Spróbuj poluzować lub wyczyścić filtry."}
               </p>
               {fraza ? (
                 <div className="mx-auto mt-4 flex max-w-md flex-wrap justify-center gap-2">
-                  {POPULARNE.map((s) => (
+                  {(podobneGdyBrak(fraza) ?? POPULARNE).map((s) => (
                     <a
                       key={s}
                       href={`/produkty?szukaj=${s}`}

@@ -7,7 +7,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { KATEGORIE_LABEL, PRODUKTY, type Kategoria, type Produkt } from "@/data/produkty";
 import { KOLEKCJE, produktyKolekcji } from "@/data/kolekcje";
-import { formatCena, normalizujTekst, pasujeTekst, slowaFrazy, trafnoscFrazy, wyszukaj } from "@/lib/filtrowanie";
+import { formatCena, normalizujTekst, pasujeTekst, podobneGdyBrak, slowaFrazy, trafnoscFrazy, wyszukaj } from "@/lib/filtrowanie";
 import { zwinWarianty } from "@/lib/warianty";
 import { pobierzKatalog } from "@/lib/katalogKlient";
 
@@ -304,9 +304,11 @@ export function Szukajka({ mobilna = false }: { mobilna?: boolean }) {
         // 2) Brak wyników
         <div className="px-4 py-5">
           <p className="text-[15px] font-bold text-ink">Nic nie znaleźliśmy dla „{fraza}"</p>
-          <p className="mt-1 text-[13.5px] text-ink-2">Sprawdź pisownię albo wybierz coś z popularnych:</p>
+          <p className="mt-1 text-[13.5px] text-ink-2">
+            {podobneGdyBrak(fraza) ? "Tego akurat nie mamy w ofercie. Zobacz podobne:" : "Sprawdź pisownię albo wybierz coś z popularnych:"}
+          </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            {POPULARNE.map((s) => (
+            {(podobneGdyBrak(fraza)?.map((f) => ({ label: f, fraza: f, href: undefined as string | undefined })) ?? POPULARNE).map((s) => (
               <button
                 key={s.label}
                 onClick={() => (s.href ? idz(s.href) : szukaj(s.fraza ?? ""))}
