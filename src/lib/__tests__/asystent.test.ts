@@ -128,7 +128,7 @@ describe("doradca AI — wiedza i ustawienia", () => {
   });
   it("ustawienia z bazy są poprawiane", () => {
     expect(poprawUstawienia({ wlaczony: "tak", procent: 250 })).toEqual({ wlaczony: true, procent: 100, wskazowki: "" });
-    expect(poprawUstawienia(null).procent).toBe(50);
+    expect(poprawUstawienia(null).procent).toBe(100);
     expect(UUID.test("2b1f6c1e-8f6a-4b7e-9d3c-1a2b3c4d5e6f")).toBe(true);
     expect(UUID.test("'; drop table--")).toBe(false);
   });

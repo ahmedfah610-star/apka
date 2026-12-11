@@ -40,12 +40,17 @@ export function DoradcaProvider({ children }: { children: React.ReactNode }) {
         let g: string | null = null;
         try {
           g = p === "0" ? "bez" : localStorage.getItem(KLUCZ_GRUPY);
+          // 100% = doradca dla wszystkich, także tych wylosowanych wcześniej do grupy „bez”.
+          if (p !== "0" && (c.procent ?? 0) >= 100 && g !== "wymuszona") {
+            g = "z";
+            localStorage.setItem(KLUCZ_GRUPY, g);
+          }
           if (!g) {
             g = Math.random() * 100 < (c.procent ?? 0) ? "z" : "bez";
             localStorage.setItem(KLUCZ_GRUPY, g);
           }
         } catch {
-          g = "bez";
+          g = (c.procent ?? 0) >= 100 ? "z" : "bez";
         }
         setAktywny(!!c.wlaczony && (g === "z" || g === "wymuszona"));
       })

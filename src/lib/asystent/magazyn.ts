@@ -6,7 +6,7 @@ import { maskuj, type Wiadomosc } from "@/lib/asystent/bezpieczenstwo";
 // nie ma, doradca działa normalnie, tylko bez zapisu rozmów.
 
 export type UstawieniaDoradcy = { wlaczony: boolean; procent: number; wskazowki: string };
-export const DOMYSLNE: UstawieniaDoradcy = { wlaczony: true, procent: 50, wskazowki: "" };
+export const DOMYSLNE: UstawieniaDoradcy = { wlaczony: true, procent: 100, wskazowki: "" };
 const KLUCZ = "asystent";
 const KLUCZ_DNIA = "asystent_dzien";
 
