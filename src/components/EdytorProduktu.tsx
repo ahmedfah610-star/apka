@@ -61,24 +61,31 @@ export function EdytorProduktu({
   const [wersja, setWersja] = useState(0); // przemontowanie edytora przy zmianie zakładki
   // „Pobierz opis z Allegro”: po pobraniu wczytujemy produkt jeszcze raz (nowy opis w edytorze).
   const [przeladuj, setPrzeladuj] = useState(0);
-  const [opisAllegro, setOpisAllegro] = useState<{ trwa: boolean; tekst: string; blad: boolean }>({ trwa: false, tekst: "", blad: false });
+  // Potwierdzenie w samym panelu (bez okienka przeglądarki — Safari na iPhonie potrafi je blokować).
+  const [opisAllegro, setOpisAllegro] = useState<{ etap: "start" | "pytanie" | "trwa" | "ok" | "blad"; tekst: string; szczegoly?: string[] }>({ etap: "start", tekst: "" });
   async function pobierzOpisAllegro() {
-    if (!confirm("Pobrać aktualny opis z Allegro?\n\nZastąpi opis w sklepie (główny i opisy rozmiarów), także poprawki opisu zrobione w panelu. Zdjęcia, stany i ceny zostaną bez zmian.")) return;
-    setOpisAllegro({ trwa: true, tekst: "Pobieram opis z Allegro…", blad: false });
+    setOpisAllegro({ etap: "trwa", tekst: "Pobieram opis z Allegro…" });
+    type Raport = { oferta: string; rozmiar: string | null; ok: boolean; blad?: string };
+    const opiszOferty = (r?: Raport[]) =>
+      (r ?? []).map((o) => `Oferta nr ${o.oferta}${o.rozmiar ? ` (rozm. ${o.rozmiar})` : ""}: ${o.ok ? "pobrano" : o.blad || "błąd"}`);
     try {
       const res = await fetch("/api/admin/allegro-opis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: produkt.id }) });
-      const d = (await res.json().catch(() => ({}))) as { ok?: boolean; blad?: string; oferty?: number; rozmiary?: string[]; glowny?: boolean; bledy?: string[] };
-      if (!res.ok || !d.ok) return setOpisAllegro({ trwa: false, tekst: d.blad || "Nie udało się pobrać opisu.", blad: true });
-      const czesci = [d.glowny ? "opis główny" : "", d.rozmiary?.length ? `rozmiary ${d.rozmiary.join(", ")}` : ""].filter(Boolean).join(" + ");
+      const d = (await res.json().catch(() => ({}))) as { ok?: boolean; blad?: string; oferty?: number; zmienione?: string[]; raport?: Raport[] };
+      if (!res.ok || !d.ok) {
+        return setOpisAllegro({ etap: "blad", tekst: d.blad || `Nie udało się pobrać opisu (błąd serwera ${res.status}).`, szczegoly: opiszOferty(d.raport) });
+      }
+      const zm = d.zmienione ?? [];
       setOpisAllegro({
-        trwa: false,
-        blad: false,
-        tekst: `✓ Pobrano z Allegro (${d.oferty} ${d.oferty === 1 ? "oferta" : "oferty"}): ${czesci}. Już widać w sklepie.${d.bledy?.length ? ` Nie udało się pobrać ${d.bledy.length} ofert.` : ""}`,
+        etap: "ok",
+        tekst: zm.length
+          ? `✓ Pobrano z Allegro i zmieniono w sklepie: ${zm.join(", ")}. Już widać na stronie produktu.`
+          : "Pobrano z Allegro — opis jest taki sam jak w sklepie, nic się nie zmieniło. Jeśli zmieniałeś opis na Allegro, sprawdź, czy zapisał się w ofertach wymienionych niżej (każdy rozmiar to osobna oferta).",
+        szczegoly: opiszOferty(d.raport),
       });
       setZmianaOpisu(false); // pobrany opis jest już w bazie — zwykły „Zapisz” go nie zamraża jako poprawki
       setPrzeladuj((n) => n + 1);
     } catch {
-      setOpisAllegro({ trwa: false, tekst: "Błąd połączenia.", blad: true });
+      setOpisAllegro({ etap: "blad", tekst: "Brak połączenia z serwerem — sprawdź internet i spróbuj jeszcze raz." });
     }
   }
   useEffect(() => {
@@ -403,19 +410,45 @@ export function EdytorProduktu({
             </p>
             {!nowy && produkt.id.startsWith("al-") ? (
               <div className="mb-3 rounded-lg border border-linia-2 bg-szary/40 px-3 py-2.5">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={pobierzOpisAllegro}
-                    disabled={opisAllegro.trwa}
-                    className="rounded-lg border-[1.5px] border-ink bg-white px-3.5 py-2 text-[13.5px] font-bold text-ink hover:bg-ink hover:text-white disabled:opacity-60"
-                  >
-                    ↻ Pobierz opis z Allegro
-                  </button>
-                  <span className="text-[12.5px] text-ink-2">Zmieniłeś opis na Allegro? Pobierze go tutaj — zdjęcia, stany i ceny bez zmian.</span>
-                </div>
+                {opisAllegro.etap === "pytanie" ? (
+                  <div>
+                    <p className="text-[13.5px] font-semibold text-ink">Pobrać aktualny opis z Allegro?</p>
+                    <p className="mt-0.5 text-[12.5px] text-ink-2">
+                      Zastąpi opis w sklepie (główny i opisy rozmiarów), także poprawki opisu z panelu. Zdjęcia, stany i ceny bez zmian.
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <button type="button" onClick={pobierzOpisAllegro} className="rounded-lg bg-ink px-3.5 py-2 text-[13.5px] font-bold text-white hover:bg-akcent">
+                        Tak, pobierz
+                      </button>
+                      <button type="button" onClick={() => setOpisAllegro({ etap: "start", tekst: "" })} className="rounded-lg border-[1.5px] border-linia-2 bg-white px-3.5 py-2 text-[13.5px] font-bold text-ink">
+                        Anuluj
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setOpisAllegro({ etap: "pytanie", tekst: "" })}
+                      disabled={opisAllegro.etap === "trwa"}
+                      className="rounded-lg border-[1.5px] border-ink bg-white px-3.5 py-2 text-[13.5px] font-bold text-ink hover:bg-ink hover:text-white disabled:opacity-60"
+                    >
+                      {opisAllegro.etap === "trwa" ? "Pobieram…" : "↻ Pobierz opis z Allegro"}
+                    </button>
+                    <span className="text-[12.5px] text-ink-2">Zmieniłeś opis na Allegro? Pobierze go tutaj — zdjęcia, stany i ceny bez zmian.</span>
+                  </div>
+                )}
                 {opisAllegro.tekst ? (
-                  <p className={`mt-2 text-[13px] font-semibold ${opisAllegro.blad ? "text-cena" : "text-[oklch(45%_0.13_150)]"}`}>{opisAllegro.tekst}</p>
+                  <p className={`mt-2 text-[13px] font-semibold ${opisAllegro.etap === "blad" ? "text-cena" : opisAllegro.etap === "ok" ? "text-[oklch(45%_0.13_150)]" : "text-ink-2"}`}>
+                    {opisAllegro.tekst}
+                  </p>
+                ) : null}
+                {opisAllegro.szczegoly?.length ? (
+                  <ul className="mt-1.5 list-disc pl-5 text-[12px] text-ink-2">
+                    {opisAllegro.szczegoly.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
                 ) : null}
               </div>
             ) : null}

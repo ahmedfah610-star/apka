@@ -1,4 +1,4 @@
-import { czyAdmin, odmowa } from "@/lib/adminAuth";
+import { czyAdmin } from "@/lib/adminAuth";
 import { allegroSkonfigurowany, czyPolaczony } from "@/lib/allegro";
 import { pobierzOpisZAllegro } from "@/lib/allegroOpis";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
@@ -11,7 +11,7 @@ export const maxDuration = 60;
 // Panel → Edytuj produkt → „Pobierz opis z Allegro”: tylko opis (główny i rozmiarów),
 // bez zdjęć, stanów i cen.
 export async function POST(req: Request) {
-  if (!czyAdmin()) return odmowa();
+  if (!czyAdmin()) return Response.json({ ok: false, blad: "Sesja panelu wygasła — wejdź w Panel i zaloguj się ponownie." }, { status: 401 });
   if (!supabaseWlaczony()) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 501 });
   const sb = sbService();
   if (!sb) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 501 });

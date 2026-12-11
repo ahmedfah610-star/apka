@@ -6,9 +6,10 @@ import { mapujOferte, szczegoly } from "@/lib/allegroImport";
 
 type Sb = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
+export type OfertaRaport = { oferta: string; rozmiar: string | null; ok: boolean; blad?: string };
 export type WynikOpisu =
-  | { ok: true; oferty: number; rozmiary: string[]; glowny: boolean; bledy: string[] }
-  | { ok: false; blad: string };
+  | { ok: true; oferty: number; rozmiary: string[]; glowny: boolean; bledy: string[]; zmienione: string[]; raport: OfertaRaport[] }
+  | { ok: false; blad: string; raport?: OfertaRaport[] };
 
 type Pobrany = { rozmiar: string | null; opis: string | null; html: string | null };
 
@@ -57,26 +58,51 @@ export async function pobierzOpisZAllegro(sb: Sb, produktId: string): Promise<Wy
 
   const pobrane: Pobrany[] = [];
   const bledy: string[] = [];
+  const raport: OfertaRaport[] = [];
   for (const o of oferty as { oferta_id: string; rozmiar: string | null }[]) {
     try {
       const det = await szczegoly(o.oferta_id);
       const m = mapujOferte({ ...det, id: det?.id ?? o.oferta_id });
-      pobrane.push({
-        rozmiar: m.rozmiar ?? o.rozmiar ?? null,
-        opis: (m.wiersz.opis as string | null) ?? null,
-        html: (m.wiersz.opis_html as string | null) ?? null,
-      });
-    } catch {
+      const html = (m.wiersz.opis_html as string | null) ?? null;
+      pobrane.push({ rozmiar: m.rozmiar ?? o.rozmiar ?? null, opis: (m.wiersz.opis as string | null) ?? null, html });
+      raport.push({ oferta: o.oferta_id, rozmiar: m.rozmiar ?? o.rozmiar ?? null, ok: !!html?.trim(), blad: html?.trim() ? undefined : "oferta bez opisu" });
+    } catch (e) {
       bledy.push(o.oferta_id);
+      const blad = e instanceof Error ? e.message.slice(0, 200) : "nieznany błąd";
+      raport.push({ oferta: o.oferta_id, rozmiar: o.rozmiar, ok: false, blad });
+      console.error(`[allegro-opis] ${produktId}: oferta ${o.oferta_id} — ${blad}`);
     }
   }
   if (!pobrane.some((p) => p.html)) {
-    return { ok: false, blad: bledy.length ? "Nie udało się pobrać ofert z Allegro (sprawdź połączenie z Allegro w panelu)." : "Oferty na Allegro nie mają opisu." };
+    return {
+      ok: false,
+      raport,
+      blad: bledy.length
+        ? `Nie udało się pobrać ofert z Allegro: ${raport.find((r) => r.blad)?.blad ?? "błąd"}`
+        : "Oferty na Allegro nie mają opisu.",
+    };
   }
 
-  const { data: istn } = await sb.from("produkty").select("opis_rozmiary, poprawki").eq("id", produktId).maybeSingle();
+  const { data: istn } = await sb.from("produkty").select("opis_html, opis_rozmiary, poprawki").eq("id", produktId).maybeSingle();
   const { zmiany, rozmiary, glowny } = polaczOpisy(istn ?? {}, pobrane);
+  const zmienione = coSieZmienia(istn ?? {}, zmiany, rozmiary);
   const { error: e2 } = await sb.from("produkty").update(zmiany).eq("id", produktId);
-  if (e2) return { ok: false, blad: e2.message };
-  return { ok: true, oferty: pobrane.length, rozmiary, glowny, bledy };
+  if (e2) return { ok: false, blad: e2.message, raport };
+  return { ok: true, oferty: pobrane.length, rozmiary, glowny, bledy, zmienione, raport };
+}
+
+/** Które części opisu faktycznie się zmienią w sklepie (nowa treść albo zdjęta poprawka z panelu). */
+export function coSieZmienia(
+  istn: { opis_html?: string | null; opis_rozmiary?: Record<string, string> | null; poprawki?: Record<string, unknown> | null },
+  zmiany: Record<string, unknown>,
+  rozmiary: string[],
+): string[] {
+  const norm = (h: unknown) => String(h ?? "").replace(/\s+/g, " ").trim();
+  const pop = istn.poprawki ?? {};
+  const popR = (pop.opisRozmiary as Record<string, string> | undefined) ?? {};
+  const wynik: string[] = [];
+  if ("opis_html" in zmiany && (norm(zmiany.opis_html) !== norm(istn.opis_html) || "opisHtml" in pop)) wynik.push("opis główny");
+  const noweR = (zmiany.opis_rozmiary as Record<string, string> | undefined) ?? {};
+  for (const r of rozmiary) if (norm(noweR[r]) !== norm(istn.opis_rozmiary?.[r]) || r in popR) wynik.push(`rozmiar ${r}`);
+  return wynik;
 }

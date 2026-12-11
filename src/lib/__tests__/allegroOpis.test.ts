@@ -13,7 +13,7 @@ vi.mock("@/lib/allegroImport", () => ({
   },
 }));
 
-const { polaczOpisy, pobierzOpisZAllegro } = await import("@/lib/allegroOpis");
+const { coSieZmienia, polaczOpisy, pobierzOpisZAllegro } = await import("@/lib/allegroOpis");
 
 function bazaZ(oferty: { oferta_id: string; rozmiar: string | null }[], produkt: Record<string, unknown>) {
   const zapis: Record<string, unknown>[] = [];
@@ -69,7 +69,13 @@ describe("pobieranie opisu z Allegro", () => {
       { opis_rozmiary: { "74": "stary74" }, poprawki: null },
     );
     const w = await pobierzOpisZAllegro(sb, "al-m-x");
-    expect(w).toEqual({ ok: true, oferty: 2, rozmiary: ["62", "68"], glowny: true, bledy: ["zla"] });
+    expect(w).toMatchObject({ ok: true, oferty: 2, rozmiary: ["62", "68"], glowny: true, bledy: ["zla"], zmienione: ["opis główny", "rozmiar 62", "rozmiar 68"] });
+    // raport dla każdej oferty — w panelu widać, która się nie pobrała i dlaczego
+    expect(w.ok && w.raport).toEqual([
+      { oferta: "o62", rozmiar: "62", ok: true, blad: undefined },
+      { oferta: "o68", rozmiar: "68", ok: true, blad: undefined },
+      { oferta: "zla", rozmiar: "74", ok: false, blad: "404" },
+    ]);
     expect(Object.keys(zapis[0]).sort()).toEqual(["opis", "opis_html", "opis_rozmiary"]);
     expect(zapis[0].opis_rozmiary).toEqual({ "62": "<p>NOWY 62</p>", "68": "<p>NOWY 68</p>", "74": "stary74" });
   });
@@ -79,5 +85,13 @@ describe("pobieranie opisu z Allegro", () => {
     const w = await pobierzOpisZAllegro(sb, "al-m-x");
     expect(w.ok).toBe(false);
     expect(zapis).toHaveLength(0);
+  });
+
+  it("„co się zmieni”: ten sam opis → nic; inny opis albo zdjęta poprawka z panelu → zmiana", () => {
+    const istn = { opis_html: "<p>A</p>", opis_rozmiary: { "62": "<p>A</p>", "68": "<p>B</p>" }, poprawki: { opisRozmiary: { "68": "<p>panel</p>" } } };
+    const zm = { opis_html: "<p>A</p>", opis_rozmiary: { "62": "<p>A</p>", "68": "<p>B</p>" } };
+    expect(coSieZmienia(istn, zm, ["62", "68"])).toEqual(["rozmiar 68"]); // 68 miał poprawkę z panelu
+    expect(coSieZmienia({ opis_html: "<p>A</p>" }, { opis_html: "<p>A</p>" }, [])).toEqual([]);
+    expect(coSieZmienia({ opis_html: "<p>A</p>" }, { opis_html: "<p>NOWY</p>" }, [])).toEqual(["opis główny"]);
   });
 });
