@@ -90,18 +90,24 @@ export function DoradcaProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Link „Nie wiesz, jaki rozmiar? Zapytaj doradcę” — pod rozmiarami na stronie produktu. */
-export function LinkDoradcy({ nazwa }: { nazwa: string }) {
+/** Karta produktu: „Masz pytanie o ten produkt?” — otwiera doradcę AI z nazwą produktu w polu. */
+export function ZapytajDoradce({ nazwa }: { nazwa: string }) {
   const { widoczny, otworz } = useDoradca();
   if (!widoczny) return null;
   return (
     <button
       type="button"
-      onClick={() => otworz(`Jaki rozmiar wybrać? Pytam o: ${nazwa}`)}
-      className="-mt-3 mb-5 flex items-center gap-2 text-left text-[14px] font-semibold text-[#0f7a55] hover:underline"
+      onClick={() => otworz(`Pytam o: ${nazwa}. `)}
+      className="mt-3 flex w-full items-center gap-3 rounded-xl border border-linia bg-white px-3.5 py-3 text-left transition-colors hover:border-ink-2"
     >
-      <span className="rounded-md bg-[#e6f3ec] px-1.5 py-0.5 text-[10.5px] font-extrabold">AI</span>
-      Nie wiesz, jaki rozmiar? Zapytaj doradcę →
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f3ec] text-[11px] font-extrabold text-[#0f7a55]" aria-hidden>
+        AI
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[14px] font-bold text-ink">Masz pytanie o ten produkt?</span>
+        <span className="block text-[12.5px] leading-snug text-ink-2">Rozmiar, wymiary, dostawa — doradca AI odpowie od razu</span>
+      </span>
+      <span className="shrink-0 text-[13.5px] font-bold text-[#0f7a55]">Zapytaj ›</span>
     </button>
   );
 }

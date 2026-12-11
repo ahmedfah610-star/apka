@@ -114,6 +114,98 @@ function Karta({ k, onKupTeraz }: { k: KartaCzatu; onKupTeraz: (k: KartaCzatu, r
   );
 }
 
+/** „Napisz do nas” w oknie czatu — wiadomość mailem do sklepu (to samo co formularz na stronie Kontakt). */
+function NapiszDoNas({ onWroc, onWyslane }: { onWroc: () => void; onWyslane: () => void }) {
+  const [imie, setImie] = useState("");
+  const [email, setEmail] = useState("");
+  const [tresc, setTresc] = useState("");
+  const [hp, setHp] = useState("");
+  const [stan, setStan] = useState<"" | "wysylam" | "wyslane">("");
+  const [blad, setBlad] = useState("");
+  const pole = "block w-full rounded-xl border border-linia-2 bg-white px-3 py-2.5 text-[16px] outline-none focus:border-ink md:text-[14px]";
+  async function wyslij(e: React.FormEvent) {
+    e.preventDefault();
+    setStan("wysylam");
+    setBlad("");
+    try {
+      const r = await fetch("/api/kontakt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imie, email, wiadomosc: tresc, hp }),
+      });
+      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; blad?: string };
+      if (!r.ok || d.ok === false) {
+        setStan("");
+        return setBlad(d.blad || "Nie udało się wysłać — spróbuj ponownie.");
+      }
+      setStan("wyslane");
+      onWyslane();
+    } catch {
+      setStan("");
+      setBlad("Brak połączenia — spróbuj ponownie.");
+    }
+  }
+  if (stan === "wyslane")
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e6f3ec] text-[26px] text-[#0f7a55]">✓</div>
+        <p className="text-[15px] font-bold">Wiadomość wysłana!</p>
+        <p className="text-[13.5px] text-ink-2">Odpowiemy na podany e-mail — zwykle tego samego dnia roboczego.</p>
+        <button type="button" onClick={onWroc} className="mt-2 rounded-xl border-[1.5px] border-ink px-4 py-2 text-[13.5px] font-bold">
+          Wróć do doradcy
+        </button>
+      </div>
+    );
+  return (
+    <form onSubmit={wyslij} className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain bg-[#fafafa] px-3.5 py-3">
+      <button type="button" onClick={onWroc} className="text-[13px] font-semibold text-ink-2 hover:text-ink">
+        ‹ Wróć do doradcy
+      </button>
+      <p className="text-[15px] font-extrabold">Napisz do nas</p>
+      <p className="text-[12.5px] text-ink-2">Odpisze człowiek z bobas-shopping — mailem, zwykle tego samego dnia roboczego.</p>
+      <input className={pole} value={imie} onChange={(e) => setImie(e.target.value)} placeholder="Imię" autoComplete="given-name" required maxLength={60} />
+      <input className={pole} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-mail" type="email" autoComplete="email" inputMode="email" required />
+      <textarea className={`${pole} min-h-[110px] resize-none`} value={tresc} onChange={(e) => setTresc(e.target.value.slice(0, 3000))} placeholder="Treść wiadomości" required minLength={5} />
+      <input value={hp} onChange={(e) => setHp(e.target.value)} className="hidden" tabIndex={-1} autoComplete="off" aria-hidden />
+      {blad ? <p className="text-[13px] font-semibold text-cena">{blad}</p> : null}
+      <button type="submit" disabled={stan === "wysylam"} className="w-full rounded-xl bg-ink py-3 text-[14.5px] font-bold text-white disabled:opacity-50">
+        {stan === "wysylam" ? "Wysyłam…" : "Wyślij wiadomość"}
+      </button>
+    </form>
+  );
+}
+
+/** Na telefonie: rozmiar okna dopasowany do widocznej części ekranu (iPhone przy otwartej klawiaturze). */
+function useWidok(): { top: number; wys: number; klawiatura: boolean } | null {
+  const [w, setW] = useState<{ top: number; wys: number; klawiatura: boolean } | null>(null);
+  useEffect(() => {
+    const v = window.visualViewport;
+    const tel = window.matchMedia("(max-width: 767px)");
+    if (!v) return;
+    const licz = () => {
+      if (!tel.matches) return setW(null);
+      const klawiatura = v.height < window.innerHeight * 0.8;
+      const wys = klawiatura ? v.height : Math.round(v.height * 0.88);
+      setW({ top: v.offsetTop + v.height - wys, wys, klawiatura });
+    };
+    licz();
+    v.addEventListener("resize", licz);
+    v.addEventListener("scroll", licz);
+    tel.addEventListener("change", licz);
+    // Strona pod spodem się nie przewija, gdy okno jest otwarte.
+    const html = document.documentElement;
+    const bylo = html.style.overflow;
+    if (tel.matches) html.style.overflow = "hidden";
+    return () => {
+      v.removeEventListener("resize", licz);
+      v.removeEventListener("scroll", licz);
+      tel.removeEventListener("change", licz);
+      html.style.overflow = bylo;
+    };
+  }, []);
+  return w;
+}
+
 export function OknoDoradcy({ startowe, onZamknij }: { startowe?: string; onZamknij: () => void }) {
   const sciezka = usePathname() ?? "/";
   const [rozmowa, setRozmowa] = useState<Rozmowa>(() => (typeof window === "undefined" ? nowaRozmowa() : wczytaj()));
@@ -121,7 +213,9 @@ export function OknoDoradcy({ startowe, onZamknij }: { startowe?: string; onZamk
   const [pisze, setPisze] = useState(false);
   const [szuka, setSzuka] = useState(false);
   const [kupTeraz, setKupTeraz] = useState<{ produkt: Produkt; rozmiar?: string } | null>(null);
-  const dol = useRef<HTMLDivElement>(null);
+  const [kontakt, setKontakt] = useState(false);
+  const widok = useWidok();
+  const lista = useRef<HTMLDivElement>(null);
   const wejscie = useRef<HTMLTextAreaElement>(null);
   const przerwij = useRef<AbortController | null>(null);
 
@@ -131,12 +225,15 @@ export function OknoDoradcy({ startowe, onZamknij }: { startowe?: string; onZamk
     } catch {
       /* brak */
     }
-    dol.current?.scrollIntoView({ block: "end" });
-  }, [rozmowa]);
+    // Przewijamy tylko listę wiadomości (scrollIntoView przesuwał na iPhonie całą stronę).
+    const l = lista.current;
+    if (l) l.scrollTop = l.scrollHeight;
+  }, [rozmowa, kontakt]);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && !kupTeraz && onZamknij();
     window.addEventListener("keydown", esc);
-    wejscie.current?.focus();
+    // Na telefonie nie otwieramy klawiatury od razu — najpierw widać powitanie i podpowiedzi.
+    if (!window.matchMedia("(max-width: 767px)").matches) wejscie.current?.focus();
     return () => window.removeEventListener("keydown", esc);
   }, [onZamknij, kupTeraz]);
   useEffect(() => () => przerwij.current?.abort(), []);
@@ -153,6 +250,9 @@ export function OknoDoradcy({ startowe, onZamknij }: { startowe?: string; onZamk
     const historia: Wiad[] = [...rozmowa.wiadomosci, { rola: "klient", tekst: t }];
     setRozmowa({ id, wiadomosci: [...historia, { rola: "doradca", tekst: "" }] });
     setPole("");
+    if (wejscie.current) wejscie.current.style.height = "";
+    // Na telefonie chowamy klawiaturę, żeby było widać odpowiedź i karty produktów.
+    if (window.matchMedia("(max-width: 767px)").matches) wejscie.current?.blur();
     setPisze(true);
     const zmienOstatnia = (f: (w: Wiad) => Wiad) =>
       setRozmowa((r) => (r.id !== id ? r : { id, wiadomosci: [...r.wiadomosci.slice(0, -1), f(r.wiadomosci[r.wiadomosci.length - 1])] }));
@@ -213,7 +313,7 @@ export function OknoDoradcy({ startowe, onZamknij }: { startowe?: string; onZamk
     } finally {
       setPisze(false);
       setSzuka(false);
-      wejscie.current?.focus();
+      if (!window.matchMedia("(max-width: 767px)").matches) wejscie.current?.focus();
     }
   }
 
@@ -238,6 +338,7 @@ export function OknoDoradcy({ startowe, onZamknij }: { startowe?: string; onZamk
       <section
         role="dialog"
         aria-label="Doradca AI bobas-shopping"
+        style={widok ? { top: widok.top, height: widok.wys, bottom: "auto" } : undefined}
         className="fixed inset-x-0 bottom-0 z-[70] flex h-[88dvh] flex-col rounded-t-2xl bg-white shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.5)] md:inset-x-auto md:bottom-5 md:right-5 md:h-[640px] md:max-h-[calc(100dvh-40px)] md:w-[400px] md:rounded-2xl md:border md:border-linia"
       >
         <header className="flex items-center gap-2.5 border-b border-linia px-3.5 py-3">
@@ -266,12 +367,20 @@ export function OknoDoradcy({ startowe, onZamknij }: { startowe?: string; onZamk
             ✕
           </button>
         </header>
-        <p className="border-b border-[#e4efe9] bg-[#f4f8f6] px-3.5 py-2 text-[11.5px] leading-snug text-[#355]">
-          🤖 Rozmawiasz z <strong>asystentem sztucznej inteligencji</strong>. Odpowiada na podstawie aktualnych produktów i zasad sklepu, ale może się pomylić — cenę i rozmiar
-          sprawdź na karcie produktu.
+        <p className="border-b border-[#e4efe9] bg-[#f4f8f6] px-3.5 py-1.5 text-[11.5px] leading-snug text-[#355]">
+          🤖 Rozmawiasz z <strong>asystentem AI</strong> — może się pomylić, cenę i rozmiar sprawdź na karcie produktu.
         </p>
 
-        <div className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain bg-[#fafafa] px-3 py-3">
+        {kontakt ? (
+          <NapiszDoNas
+            onWroc={() => setKontakt(false)}
+            onWyslane={() => {
+              fetch("/api/asystent/ocena", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: rozmowa.id, czlowiek: true }) }).catch(() => {});
+            }}
+          />
+        ) : (
+          <>
+        <div ref={lista} className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain bg-[#fafafa] px-3 py-3">
           <div className="max-w-[88%] rounded-2xl rounded-bl-md border border-linia bg-white px-3 py-2 text-[13.5px] leading-relaxed">{POWITANIE.tekst}</div>
           {!wiadomosci.length ? (
             <div className="flex flex-wrap gap-1.5">
@@ -319,7 +428,6 @@ export function OknoDoradcy({ startowe, onZamknij }: { startowe?: string; onZamk
               </div>
             ),
           )}
-          <div ref={dol} />
         </div>
 
         <form
@@ -332,7 +440,12 @@ export function OknoDoradcy({ startowe, onZamknij }: { startowe?: string; onZamk
           <textarea
             ref={wejscie}
             value={pole}
-            onChange={(e) => setPole(e.target.value.slice(0, 500))}
+            onChange={(e) => {
+              setPole(e.target.value.slice(0, 500));
+              // Pole rośnie razem z tekstem (do 4 linii), zamiast przewijać jedną linię.
+              e.target.style.height = "auto";
+              e.target.style.height = `${Math.min(e.target.scrollHeight + 3, 110)}px`;
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -342,24 +455,22 @@ export function OknoDoradcy({ startowe, onZamknij }: { startowe?: string; onZamk
             rows={1}
             placeholder="Napisz, czego szukasz…"
             aria-label="Twoje pytanie"
-            className="max-h-24 min-h-[44px] flex-1 resize-none rounded-xl border-[1.5px] border-ink px-3 py-2.5 text-[16px] outline-none md:text-[14px]"
+            className="max-h-[110px] min-h-[44px] flex-1 resize-none rounded-xl border-[1.5px] border-ink px-3 py-2.5 text-[16px] outline-none md:text-[14px]"
           />
           <button type="submit" disabled={pisze || !pole.trim()} aria-label="Wyślij" className="h-[44px] w-[44px] shrink-0 rounded-xl bg-ink text-white disabled:opacity-40">
             ➤
           </button>
         </form>
-        <div className="flex items-center justify-between gap-2 px-3.5 pb-[calc(8px+env(safe-area-inset-bottom))] text-[11px] text-ink-2">
-          <span>Rozmowy zapisujemy anonimowo na 30 dni</span>
-          <Link
-            href="/kontakt"
-            onClick={() => {
-              fetch("/api/asystent/ocena", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: rozmowa.id, czlowiek: true }) }).catch(() => {});
-            }}
-            className="font-semibold text-ink underline-offset-2 hover:underline"
-          >
-            Wolisz człowieka? Napisz do nas
-          </Link>
-        </div>
+        {widok?.klawiatura ? null : (
+          <div className="flex items-center justify-between gap-2 px-3.5 pb-[calc(8px+env(safe-area-inset-bottom))] pt-0.5 text-[11px] text-ink-2">
+            <span>Rozmowy zapisujemy anonimowo na 30 dni</span>
+            <button type="button" onClick={() => setKontakt(true)} className="shrink-0 rounded-full border border-linia-2 bg-white px-3 py-1.5 text-[12.5px] font-bold text-ink hover:border-ink">
+              ✉️ Napisz do nas
+            </button>
+          </div>
+        )}
+          </>
+        )}
       </section>
       {kupTeraz ? <KupTeraz produkt={kupTeraz.produkt} rozmiar={kupTeraz.rozmiar} onZamknij={() => setKupTeraz(null)} /> : null}
     </>

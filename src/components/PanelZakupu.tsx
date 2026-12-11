@@ -4,7 +4,7 @@ import { urlProduktu } from "@/lib/adresProduktu";
 import { zdjecie } from "@/lib/zdjecia";
 import { useEffect, useMemo, useState } from "react";
 import { DodajDoKoszyka, pozycjaPomiaru } from "@/components/DodajDoKoszyka";
-import { PytanieOProdukt } from "@/components/PytanieOProdukt";
+import { ZapytajDoradce } from "@/components/asystent/Doradca";
 import { pomiarProduktu } from "@/lib/analityka";
 import { licz } from "@/lib/licznikKlient";
 import { Galeria } from "@/components/Galeria";
@@ -134,7 +134,7 @@ export function PanelZakupu({ warianty, startId }: { warianty: Produkt[]; startI
 
         {/* key = świeży stan wyboru rozmiaru przy zmianie koloru */}
         <DodajDoKoszyka key={p.id} produkt={p} onZmianaRozmiaru={setWybranyRozmiar} />
-        <PytanieOProdukt produkt={p} rozmiar={wybranyRozmiar} />
+        <ZapytajDoradce nazwa={p.nazwa} />
 
         <ul className="mt-2 flex flex-col gap-2 border-t border-linia pt-5 md:mt-6 md:pt-6">
           {(CECHY[p.kategoria] ?? []).map((c) => (
