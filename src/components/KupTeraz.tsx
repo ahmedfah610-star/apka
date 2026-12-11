@@ -17,6 +17,7 @@ import { pozycjaPomiaru } from "@/components/DodajDoKoszyka";
 import { daneDoPomiaru, pomiarKoszyka, zapamietajZakup } from "@/lib/analityka";
 import { aktywujKodAutomatyczny, kodAutomatyczny, odrzucKodAutomatyczny } from "@/lib/kodAutomatyczny";
 import { bladZamowienia, trescZamowienia, PUSTE_DANE, type Zamowienie } from "@/lib/zamowienieWspolne";
+import { grupaDoradcy } from "@/lib/asystent/grupa";
 import { fakturaZZapisu, uzupelnijPuste, wczytajDane, zapamietajPoZamowieniu } from "@/lib/zapamietaneDane";
 import { ZAMOWIENIA_WYLACZONE, KOMUNIKAT_PRZERWY } from "@/lib/sklep";
 
@@ -179,7 +180,7 @@ export function KupTeraz({ produkt, rozmiar, onZamknij }: { produkt: Produkt; ro
       const res = await fetch("/api/platnosc/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...trescZamowienia(zamowienie), pomiar: daneDoPomiaru() }),
+        body: JSON.stringify({ ...trescZamowienia(zamowienie), pomiar: daneDoPomiaru(), doradca: grupaDoradcy() }),
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; blad?: string; url?: string; id?: string };
       if (!res.ok || d.ok === false) {

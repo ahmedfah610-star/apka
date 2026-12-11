@@ -11,7 +11,7 @@ export default function PolitykaPrywatnosci() {
     <StronaInfo
       tytul="Polityka prywatności"
       wstep="Dbamy o Twoją prywatność. Poniżej wyjaśniamy, jakie dane zbieramy, w jakim celu i na jakiej podstawie prawnej je przetwarzamy oraz jakie prawa Ci przysługują — zgodnie z RODO."
-      aktualizacja="4 sierpnia 2026"
+      aktualizacja="11 grudnia 2026"
     >
       <Sekcja tytul="1. Administrator danych">
         <p>Administratorem Twoich danych osobowych jest Sprzedawca prowadzący sklep internetowy bobas-shopping:</p>
@@ -31,6 +31,7 @@ export default function PolitykaPrywatnosci() {
             "Adres e-mail — w przypadku zapisu na newsletter lub powiadomienie o dostępności produktu.",
             "Adres e-mail i treść pytania — gdy zadajesz pytanie o produkt (formularz „Masz pytanie o ten produkt?”); używamy ich wyłącznie do odpowiedzi.",
             "Treść korespondencji — gdy kontaktujesz się z nami w sprawie zamówienia, zwrotu lub reklamacji.",
+            "Treść rozmowy z Doradcą AI (asystentem sztucznej inteligencji na stronie) — anonimowo, bez logowania; adresy e-mail, numery telefonów i kont maskujemy przed zapisem.",
             "Dane techniczne: adres IP, informacje o urządzeniu i przeglądarce oraz pliki cookies (zob. Polityka cookies).",
           ]}
         />
@@ -47,6 +48,7 @@ export default function PolitykaPrywatnosci() {
             "Kody rabatowe i nowości e-mailem dla posiadaczy konta (np. kod powitalny po rejestracji) — tylko gdy zaznaczysz zgodę przy zakładaniu konta, art. 6 ust. 1 lit. a RODO. Zgodę możesz wycofać w każdej chwili: przełącznikiem w zakładce „Moje konto”, linkiem „Wyłącz jednym kliknięciem” w mailu albo pisząc do nas.",
             "Ustalenie, dochodzenie i obrona roszczeń oraz zapewnienie bezpieczeństwa Sklepu — prawnie uzasadniony interes administratora, art. 6 ust. 1 lit. f RODO.",
             "Analityka i statystyka (w zakresie cookies analitycznych) — Twoja zgoda, art. 6 ust. 1 lit. a RODO.",
+            "Odpowiedzi Doradcy AI oraz kontrola ich jakości i ochrona przed nadużyciami — prawnie uzasadniony interes administratora, art. 6 ust. 1 lit. f RODO. Prosimy nie podawać w rozmowie danych osobowych.",
           ]}
         />
       </Sekcja>
@@ -62,6 +64,7 @@ export default function PolitykaPrywatnosci() {
             "firmy kurierskie i operatorzy logistyczni (m.in. InPost) — dostawa zamówień,",
             "dostawcy hostingu, infrastruktury oraz bazy danych (m.in. Vercel, Supabase) — utrzymanie Sklepu,",
             "dostawca usługi wysyłki wiadomości e-mail (m.in. Resend) — wiadomości transakcyjne i newsletter,",
+            "dostawca modelu sztucznej inteligencji (Anthropic) — przygotowanie odpowiedzi Doradcy AI na podstawie treści Twoich pytań,",
             "biuro rachunkowe — obsługa księgowa i podatkowa,",
             "Krajowy System e-Faktur (KSeF) Ministerstwa Finansów — faktury wystawiane firmom, zgodnie z przepisami podatkowymi,",
             "Ministerstwo Finansów (publiczny wykaz podatników VAT) — gdy przy fakturze na firmę klikniesz „Pobierz dane”, wysyłamy tam wyłącznie numer NIP, aby uzupełnić nazwę i adres firmy,",
@@ -84,6 +87,7 @@ export default function PolitykaPrywatnosci() {
           punkty={[
             "Dane związane z zamówieniami i umowami — przez okres realizacji, a następnie przez czas wymagany przepisami podatkowymi i rachunkowymi (co do zasady 5 lat licząc od końca roku, w którym wystawiono dokument).",
             "Dane przetwarzane na podstawie zgody (newsletter, powiadomienia, cookies) — do czasu wycofania zgody.",
+            "Rozmowy z Doradcą AI — 30 dni, potem są automatycznie usuwane.",
             "Dane niezbędne do ustalenia lub dochodzenia roszczeń — do upływu terminów przedawnienia.",
           ]}
         />

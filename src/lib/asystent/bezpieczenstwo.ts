@@ -1,0 +1,91 @@
+// Zabezpieczenia doradcy AI: limity długości, czyszczenie historii od klienta, maskowanie danych
+// osobowych przed zapisem, wykrywanie cen spoza sklepu i znaczniki do panelu.
+
+export const LIMITY = {
+  znakowWiadomosci: 500, // jedna wiadomość klienta
+  znakowOdpowiedzi: 2000, // jedna wcześniejsza odpowiedź w historii
+  wiadomosciWHistorii: 12, // tyle ostatnich wiadomości trafia do modelu
+  pytanWRozmowie: 25, // potem trzeba zacząć nową rozmowę
+  naIpNa10Min: 20,
+  naIpNaDzien: 80,
+  dziennieWSklepie: 3000, // wszystkie wiadomości w sklepie w ciągu doby (bezpiecznik kosztów)
+  bajtowZadania: 40_000,
+  iteracjiNarzedzi: 4,
+  maxTokens: 2000,
+};
+
+export type Wiadomosc = { rola: "klient" | "doradca"; tekst: string };
+
+/** Historia od przeglądarki: tylko znane role, tekst przycięty, ostatnie N; ostatnia musi być od klienta. */
+export function oczyscHistorie(wej: unknown): Wiadomosc[] | null {
+  if (!Array.isArray(wej)) return null;
+  const lista: Wiadomosc[] = [];
+  for (const x of wej.slice(-60)) {
+    const o = (x ?? {}) as Record<string, unknown>;
+    if (o.rola !== "klient" && o.rola !== "doradca") continue;
+    const t = typeof o.tekst === "string" ? o.tekst.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim() : "";
+    if (!t) continue;
+    lista.push({ rola: o.rola, tekst: t.slice(0, o.rola === "klient" ? LIMITY.znakowWiadomosci : LIMITY.znakowOdpowiedzi) });
+  }
+  if (!lista.length || lista[lista.length - 1].rola !== "klient") return null;
+  // Model wymaga naprzemienności i startu od klienta — sklejamy kolejne wiadomości tej samej roli.
+  const zlozone: Wiadomosc[] = [];
+  for (const w of lista.slice(-LIMITY.wiadomosciWHistorii)) {
+    const ost = zlozone[zlozone.length - 1];
+    if (ost && ost.rola === w.rola) ost.tekst = `${ost.tekst}\n${w.tekst}`;
+    else zlozone.push({ ...w });
+  }
+  while (zlozone.length && zlozone[0].rola !== "klient") zlozone.shift();
+  return zlozone.length ? zlozone : null;
+}
+
+/** Ile pytań klient zadał w tej rozmowie (do limitu na rozmowę). */
+export const liczbaPytan = (wej: unknown) => (Array.isArray(wej) ? wej.filter((x) => (x as { rola?: string })?.rola === "klient").length : 0);
+
+/** Maskowanie danych osobowych przed zapisem rozmowy (e-mail, telefon, kod pocztowy, numer konta, PESEL). */
+export function maskuj(t: string): string {
+  return t
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[e-mail]")
+    .replace(/\b\d{2}(?:[ -]?\d{4}){6}\b/g, "[nr konta]")
+    .replace(/\b\d{11}\b/g, "[numer]")
+    .replace(/(?:\+?48[ -]?)?\b\d{3}[ -]?\d{3}[ -]?\d{3}\b/g, "[telefon]")
+    .replace(/\b\d{2}-\d{3}\b/g, "[kod pocztowy]");
+}
+
+const KWOTA = /(\d{1,5}(?:[.,]\d{1,2})?)\s?(?:zł|zl|PLN)/gi;
+
+/** Kwoty w odpowiedzi, których nie ma w danych sklepu (cena, cena z kodem, dostawa, próg, sumy). */
+export function obceKwoty(tekst: string, dozwolone: number[]): number[] {
+  const ok = new Set<number>();
+  const baza = [...new Set(dozwolone.filter((x) => Number.isFinite(x)).map((x) => Math.round(x * 100)))];
+  for (const a of baza) ok.add(a);
+  // Sumy dwóch kwot (produkt + dostawa, dwa produkty) też są w porządku.
+  for (const a of baza) for (const b of baza) ok.add(a + b);
+  const obce: number[] = [];
+  for (const m of tekst.matchAll(KWOTA)) {
+    const n = Math.round(parseFloat(m[1].replace(",", ".")) * 100);
+    if (n === 0) continue;
+    if (![...ok].some((x) => Math.abs(x - n) <= 1)) obce.push(n / 100);
+  }
+  return obce;
+}
+
+export const ODPOWIEDZ_POZA_TEMATEM = "Pomagam tylko w zakupach w bobas-shopping";
+
+/** Znaczniki rozmowy do panelu (bez oceny klientki — ta przychodzi osobno). */
+export function znaczniki(o: {
+  pytanie: string;
+  odpowiedz: string;
+  bezWynikow: string[];
+  obce: number[];
+  blad: boolean;
+  odmowa: boolean;
+}): string[] {
+  const z = new Set<string>();
+  if (o.blad) z.add("blad");
+  if (o.odmowa || o.odpowiedz.includes(ODPOWIEDZ_POZA_TEMATEM)) z.add("nie-na-temat");
+  if (o.bezWynikow.length) z.add("nie-znalazl");
+  if (o.obce.length) z.add("cena");
+  if (/zwrot|reklamac|wymian|zamówieni[ea] (nr|numer)|gdzie (jest )?(moja )?paczk|nie (przysz|dosz)ł|człowiek|konsultant|rozmow[aę] z (kimś|osobą)/i.test(o.pytanie)) z.add("czlowiek");
+  return [...z];
+}

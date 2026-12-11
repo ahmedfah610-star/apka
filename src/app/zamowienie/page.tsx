@@ -27,6 +27,7 @@ import { pozycjaPomiaru } from "@/components/DodajDoKoszyka";
 import { FormularzFaktury, PUSTA_FAKTURA, type StanFaktury } from "@/components/FormularzFaktury";
 import type { DaneFaktury } from "@/lib/faktura";
 import { bladZamowienia, trescZamowienia, PUSTE_DANE } from "@/lib/zamowienieWspolne";
+import { grupaDoradcy } from "@/lib/asystent/grupa";
 import { fakturaZZapisu, uzupelnijPuste, wczytajDane, zapamietajPoZamowieniu } from "@/lib/zapamietaneDane";
 import { kodAutomatyczny, odrzucKodAutomatyczny } from "@/lib/kodAutomatyczny";
 
@@ -292,7 +293,7 @@ export default function StronaZamowienia() {
       const res = await fetch("/api/platnosc/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...trescZamowienia(zamowienie, platnosc.nazwa), pomiar: daneDoPomiaru() }),
+        body: JSON.stringify({ ...trescZamowienia(zamowienie, platnosc.nazwa), pomiar: daneDoPomiaru(), doradca: grupaDoradcy() }),
       });
       const dane2 = (await res.json().catch(() => ({}))) as { ok?: boolean; blad?: string; url?: string; id?: string };
       if (!res.ok || dane2.ok === false) {

@@ -7,6 +7,7 @@ import { ZDARZENIE_ROZMIARU } from "@/components/OpisRozmiarowy";
 import { useKoszyk } from "@/components/KoszykContext";
 import { PowiadomODostepnosci } from "@/components/PowiadomODostepnosci";
 import { TabelaRozmiarow } from "@/components/TabelaRozmiarow";
+import { LinkDoradcy } from "@/components/asystent/Doradca";
 import { PrzyciskUlubione } from "@/components/PrzyciskUlubione";
 import type { Produkt } from "@/data/produkty";
 import { formatCena } from "@/lib/filtrowanie";
@@ -192,6 +193,7 @@ export function DodajDoKoszyka({ produkt, onZmianaRozmiaru }: { produkt: Produkt
           ) : null}
         </div>
       ) : null}
+      {maRozmiary ? <LinkDoradcy nazwa={produkt.nazwa} /> : null}
 
       <div ref={przyciski}>
       {wybranyWyprzedany ? (

@@ -42,6 +42,9 @@ export async function GET(req: Request) {
   const przekat = await przeklasyfikuj();
   if (przekat.ok && przekat.zmieniono > 0) odswiezPoZmianieStanu();
 
+  // Doradca AI: rozmowy trzymamy 30 dni (polityka prywatności). Brak tabeli = nic się nie dzieje.
+  await sb.from("asystent_rozmowy").delete().lt("utworzono", new Date(Date.now() - 30 * 86400000).toISOString());
+
   if (!mailWlaczony()) return Response.json({ ok: true, powod: "brak_maili", scal, przekat }, { status: 200 });
 
   const od = new Date(Date.now() - 30 * 86400000).toISOString();

@@ -12,6 +12,7 @@ import { pobierzDostawe } from "@/lib/dostawaDb";
 import { kluczTestowyOk } from "@/lib/zamowienieTestowe";
 import { sprawdzFakture } from "@/lib/faktura";
 import { oczyscPomiar } from "@/lib/ga4Serwer";
+import { UUID } from "@/lib/asystent/magazyn";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,18 @@ interface Body {
   faktura?: unknown; // dane do faktury (null/brak = bez faktury) — lib/faktura.ts
   pomiar?: unknown; // identyfikatory GA / kliknięcia reklamy do zgłoszenia zakupu z serwera — lib/ga4Serwer.ts
   zrodlo?: string; // „kup-teraz” = zamówienie z przycisku przy produkcie (z pominięciem koszyka)
+  doradca?: unknown; // test A/B doradcy AI: grupa, czy z niego korzystał, id rozmowy
+}
+
+/** Test A/B doradcy AI — tylko znane wartości (do panelu „Doradca AI”). */
+function oczyscDoradce(we: unknown): { grupa: string; uzyl?: true; rozmowa?: string } | undefined {
+  const d = (we ?? {}) as { grupa?: unknown; uzyl?: unknown; rozmowa?: unknown };
+  if (d.grupa !== "z" && d.grupa !== "bez" && d.grupa !== "wymuszona") return undefined;
+  return {
+    grupa: d.grupa,
+    ...(d.uzyl === true ? { uzyl: true as const } : {}),
+    ...(typeof d.rozmowa === "string" && UUID.test(d.rozmowa) ? { rozmowa: d.rozmowa } : {}),
+  };
 }
 
 const POLA_KLIENTA: Record<string, number> = {
@@ -170,6 +183,7 @@ export async function POST(req: Request) {
     test: test || undefined,
     // Tylko znana wartość — do panelu i porównania, ile sprzedaje „Kup teraz”.
     zrodlo: b.zrodlo === "kup-teraz" ? "kup-teraz" : undefined,
+    doradca: oczyscDoradce(b.doradca),
   };
 
   // ── Płatność online (Przelewy24) — priorytet, wymaga bazy do zapisu ──

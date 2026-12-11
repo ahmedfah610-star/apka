@@ -11,6 +11,7 @@ import { PasekPromocji } from "@/components/PasekPromocji";
 import { ZGODY_DOMYSLNE } from "@/lib/zgody";
 import { BAZA_URL, NAZWA_SKLEPU, OPIS_SKLEPU, jsonLd } from "@/lib/seo";
 import { TrybAdminaProvider } from "@/components/TrybAdmina";
+import { DoradcaProvider } from "@/components/asystent/Doradca";
 
 // Self-hosting fontu przez next/font — bez blokującego zapytania do Google
 // i bez przesunięć układu (CLS). latin-ext obejmuje polskie znaki.
@@ -149,7 +150,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <UlubioneProvider>
             <KoszykProvider>
-              <TrybAdminaProvider>{children}</TrybAdminaProvider>
+              <TrybAdminaProvider>
+                <DoradcaProvider>{children}</DoradcaProvider>
+              </TrybAdminaProvider>
             </KoszykProvider>
           </UlubioneProvider>
         </AuthProvider>
