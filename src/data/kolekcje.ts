@@ -1,5 +1,5 @@
 import type { Kategoria, Produkt } from "@/data/produkty";
-import { czyCieply, SLUG_PREZENTY, SLUG_ZIMA } from "@/lib/sezon";
+import { czyCieply, SLUG_PREZENTY, SLUG_WIELKANOC, SLUG_WIOSNA, SLUG_ZIMA } from "@/lib/sezon";
 
 // Strony docelowe (landing pages) pod frazy sprzedażowe. Każda ma własny URL,
 // tytuł, nagłówek H1, opis SEO, treść i FAQ (rich results) oraz listę produktów
@@ -69,6 +69,10 @@ const zestawPrezentowy = (p: Produkt) => ma(p, "wyprawka komplet", "komplet wypr
 /** Na prezent ludzie wydają więcej — droższe rzeczy wyżej (1 pkt za każde 10 zł, do 80 zł). */
 const wartosc = (p: Produkt) => Math.min(p.cena, 80) / 10;
 
+/** Wiosna: lżejsze rzeczy na co dzień — bez ocieplanych i zimowych. */
+const WIOSENNE = ["bluz", "dres", "legginsy", "getry", "spodnie", "kamizel", "sweterek", "dlugi rekaw", "komplet", "ogrodnicz", "jeans", "body", "pajac", "koszul", "t shirt", "tunik"];
+const LETNIO_ZIMOWE = ["ociepl", "polar", "zimow", "kombinezon", "futer", "kozusz", "kurtk"];
+
 export function znajdzKolekcje(slug: string): Kolekcja | undefined {
   return KOLEKCJE.find((k) => k.slug === slug);
 }
@@ -118,6 +122,81 @@ export const KOLEKCJE: Kolekcja[] = [
       {
         q: "Jak ubrać dziecko na zimowy spacer?",
         a: "Na cebulkę: body lub koszulka przy skórze, na to sweterek albo ciepła bluza, ocieplane spodnie, a na wierzch kurtka lub kombinezon i czapka zakrywająca uszy. Sprawdzaj karczek dziecka — ciepły i suchy oznacza, że jest mu dobrze.",
+      },
+      FAQ_ROZMIAR,
+      FAQ_DOSTAWA,
+    ],
+  },
+  // ── Wiosna (w menu od marca do maja — lib/sezon; strona dostępna cały rok dla Google) ──
+  {
+    slug: SLUG_WIOSNA,
+    h1: "Ubranka na wiosnę dla dzieci",
+    tytul: "Ubranka na wiosnę dla dzieci i niemowląt — bluzy, dresy, legginsy",
+    opis: "Ubranka na wiosnę dla dzieci: bluzy, dresy, legginsy, cienkie sweterki i kamizelki na chłodne poranki. Bawełna, wymiary w cm, wysyłka w 1–2 dni.",
+    krotko: "Bluzy, dresy, legginsy, body z długim rękawem i cienkie kamizelki — warstwy na zmienną wiosenną pogodę.",
+    wstep:
+      "Wiosną rano bywa kilka stopni, a w południe kilkanaście — dlatego najlepiej sprawdzają się warstwy, które łatwo zdjąć i dołożyć. Zebraliśmy tu ubranka na wiosnę dla niemowląt i dzieci: bawełniane body i bluzki z długim rękawem, bluzy, wygodne dresy i legginsy, komplety na co dzień oraz cienkie sweterki i kamizelki na chłodniejsze poranki. Bez grubych, ocieplanych rzeczy — te znajdziesz w ubrankach na zimę. Przy każdym rozmiarze podajemy wymiary w centymetrach, a paczki wysyłamy w 1–2 dni robocze.",
+    kategoria: null,
+    klucze: ["wiosna", "wiosenne", "przejsciowe"], // tylko do wyszukiwarki — produkty wybiera `dopasuj`
+    dopasuj: (p) => dzieciecy(p) && !LETNIO_ZIMOWE.some((s) => ma(p, s)) && ma(p, ...WIOSENNE),
+    priorytet: (p) => (ma(p, "bluz", "dres", "legginsy", "getry", "kamizel", "sweterek", "dlugi rekaw") ? 2 : 0) + (ma(p, "komplet") ? 1 : 0) + (dostepny(p) ? 1 : 0),
+    faq: [
+      {
+        q: "Jak ubrać dziecko na wiosnę?",
+        a: "Na cebulkę: body lub koszulka z długim rękawem, na to bluza albo cienki sweterek, wygodne spodnie lub legginsy, a na spacer kurtka przejściowa i cienka czapka. Gdy zrobi się cieplej, zdejmiesz jedną warstwę. Sprawdzaj karczek dziecka — ciepły i suchy oznacza, że jest mu dobrze.",
+      },
+      {
+        q: "Od jakiej temperatury można zdjąć dziecku czapkę?",
+        a: "Zwykle przy kilkunastu stopniach i bez wiatru czapka nie jest potrzebna starszemu dziecku. Niemowlęta szybciej tracą ciepło przez głowę, więc na wietrzne wiosenne spacery warto mieć cienką czapkę pod ręką.",
+      },
+      FAQ_ROZMIAR,
+      FAQ_DOSTAWA,
+    ],
+  },
+  {
+    slug: SLUG_WIELKANOC,
+    h1: "Ubranka na Wielkanoc dla dzieci",
+    tytul: "Ubranka na Wielkanoc dla dziecka — eleganckie komplety i body",
+    opis: "Ubranka na Wielkanoc dla chłopca i dziewczynki: eleganckie komplety, ogrodniczki, pajacyki wizytowe i body z napisem dla babci i dziadka. Wysyłka w 1–2 dni robocze.",
+    krotko: "Eleganckie komplety, ogrodniczki, wizytowe pajacyki i body z napisem — na świąteczne śniadanie i wizytę u dziadków.",
+    wstep:
+      "Wielkanoc to rodzinne śniadanie, święcenie pokarmów i wizyty u dziadków — dobra okazja, żeby ubrać malucha odświętnie, ale wygodnie. Zebraliśmy tu ubranka na Wielkanoc dla niemowląt i dzieci: eleganckie komplety z marynarką lub koszulą, ogrodniczki, wizytowe pajacyki i komplety, a także body z napisem dla babci i dziadka, które świetnie sprawdzają się jako mały prezent. Wiosenna pogoda bywa zmienna, więc do kościoła warto zabrać cienki sweterek lub kamizelkę. Zamów z kilkudniowym zapasem — wysyłamy w 1–2 dni robocze.",
+    kategoria: null,
+    klucze: ["wielkanoc", "wielkanocne", "swiateczne"], // tylko do wyszukiwarki — produkty wybiera `dopasuj`
+    dopasuj: (p) => dzieciecy(p) && (ma(p, "elegancki", "wizytow", "marynark", "koszula", "koszule", "ogrodnicz", "jeans", "musznik", "tunik", "chrzt") || maNapis(p)),
+    priorytet: (p) =>
+      (ma(p, "elegancki", "wizytow", "marynark", "koszula", "musznik") ? 4 : 0) + (ma(p, "ogrodnicz", "jeans", "chrzt") ? 2 : 0) + (maNapis(p) ? 1 : 0) + (dostepny(p) ? 1 : 0) + wartosc(p) / 2,
+    faq: [
+      {
+        q: "Jak ubrać dziecko na Wielkanoc?",
+        a: "Odświętnie, ale wygodnie: elegancki komplet, koszula lub body z kołnierzykiem i miękkie spodnie albo ogrodniczki. Na chłodny poranek w kościele dołóż cienki sweterek lub kamizelkę. U niemowląt najlepiej sprawdzają się wizytowe pajacyki i komplety zapinane na zatrzaski.",
+      },
+      {
+        q: "Do kiedy zamówić, żeby ubranko dotarło przed świętami?",
+        a: "Wysyłamy w 1–2 dni robocze, a przewoźnik doręcza zwykle w 1–2 dni. Najbezpieczniej zamówić najpóźniej w poniedziałek Wielkiego Tygodnia. Na zwrot masz 14 dni.",
+      },
+      FAQ_ROZMIAR,
+    ],
+  },
+  {
+    slug: "ubranka-do-przedszkola",
+    h1: "Ubranka do przedszkola i żłobka",
+    tytul: "Ubranka do przedszkola i żłobka — wygodne dresy, legginsy, komplety",
+    opis: "Wygodne ubranka do przedszkola i żłobka: dresy z regulacją w pasie, legginsy, bluzy i komplety, które dziecko założy samo. Bawełna, wymiary w cm, wysyłka w 1–2 dni.",
+    krotko: "Dresy z gumką, legginsy, bluzy i komplety — wygodne do zabawy, łatwe do samodzielnego ubrania i do prania.",
+    wstep:
+      "W przedszkolu i żłobku liczy się wygoda: dziecko siedzi na podłodze, biega po sali, wychodzi na plac zabaw i coraz częściej ubiera się samo. Dlatego zebraliśmy tu ubranka do przedszkola i żłobka, które to ułatwiają — spodnie dresowe z gumką i regulacją w pasie, miękkie legginsy, bluzy bez skomplikowanych zapięć i komplety na co dzień. Do szafki w przedszkolu warto spakować komplet na zmianę: spodnie, bluzkę, majtki i skarpetki. Przy każdym rozmiarze podajemy wymiary w centymetrach, a paczki wysyłamy w 1–2 dni robocze.",
+    kategoria: null,
+    klucze: ["przedszkol", "zlobk"],
+    priorytet: (p) => (dostepny(p) ? 1 : 0) + (ma(p, "komplet") ? 1 : 0),
+    faq: [
+      {
+        q: "Jakie ubrania są najlepsze do przedszkola?",
+        a: "Takie, które dziecko założy samo i w których swobodnie się bawi: spodnie dresowe lub legginsy na gumce, bluzy i koszulki bez trudnych zapięć, buty na rzep. Lepiej unikać pasków, szelek i drobnych guzików — przy wyjściu do toalety liczy się każda sekunda.",
+      },
+      {
+        q: "Ile kompletów na zmianę dać do przedszkola?",
+        a: "Zwykle wystarczy jeden pełny komplet w szafce: spodnie, bluzka, majtki i skarpetki, a dla młodszych dzieci w okresie odpieluchowania — dwa. Podpisz ubranka imieniem dziecka.",
       },
       FAQ_ROZMIAR,
       FAQ_DOSTAWA,
@@ -436,6 +515,26 @@ export const KOLEKCJE: Kolekcja[] = [
       FAQ_ROZMIAR_MESKI,
       FAQ_DUZE_ROZMIARY,
       FAQ_DOSTAWA,
+    ],
+  },
+  {
+    slug: "cienkie-swetry-meskie",
+    h1: "Cienkie swetry męskie",
+    tytul: "Cienki sweter męski — półgolfy, golfy i swetry w serek na wiosnę",
+    opis: "Cienkie swetry męskie na wiosnę i do biura: półgolfy z zamkiem, golfy i swetry w serek. Rozmiary M–3XL, wymiary w cm przy każdym rozmiarze, wysyłka w 1–2 dni.",
+    krotko: "Lekkie półgolfy z zamkiem, golfy i swetry w serek — pod marynarkę, do pracy i na chłodniejsze wiosenne wieczory.",
+    wstep:
+      "Cienki sweter to najbardziej uniwersalna rzecz w męskiej szafie na wiosnę i jesień: grzeje, ale nie przegrzewa, pasuje do jeansów i do eleganckich spodni, a pod marynarką wygląda schludnie. Zebraliśmy tu lekkie swetry męskie — półgolfy z zamkiem, klasyczne golfy i swetry z dekoltem w serek — w spokojnych kolorach, które łatwo łączyć. Przy każdym rozmiarze podajemy wymiary w centymetrach, więc łatwo porównasz je z ulubionym swetrem.",
+    kategoria: "dorosli",
+    klucze: ["cienk", "lekk"],
+    dopasuj: (p) => ma(p, "sweter", "golf") && ma(p, "cienk", "lekk") && !ma(p, "ociepl", "polar"),
+    faq: [
+      {
+        q: "Do czego nosić cienki sweter męski?",
+        a: "Półgolf lub golf świetnie wygląda pod marynarką albo z koszulą pod spodem, a sweter w serek — na koszulę lub T-shirt. Na co dzień pasuje do jeansów i chinosów.",
+      },
+      FAQ_ROZMIAR_MESKI,
+      FAQ_DUZE_ROZMIARY,
     ],
   },
   {

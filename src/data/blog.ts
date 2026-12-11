@@ -20,6 +20,103 @@ export interface Artykul {
 
 export const ARTYKULY: Artykul[] = [
   {
+    slug: "jak-ubrac-dziecko-w-zaleznosci-od-temperatury",
+    tytul: "Jak ubrać dziecko w zależności od temperatury — ściąga od 0 do 25°C",
+    opis: "10 stopni, 15 stopni, 20 stopni — co włożyć dziecku i niemowlęciu na spacer? Praktyczna ściąga z warstwami na każdą temperaturę i proste sposoby, by sprawdzić, czy maluchowi nie jest za zimno ani za gorąco.",
+    data: "2026-12-11",
+    czasCzytania: 6,
+    kategoria: "Sezon",
+    hue: 160,
+    tresc: [
+      { typ: "p", tekst: "Wiosna i jesień to dla rodziców codzienna zagadka: rano 6 stopni, w południe 17, a do tego wiatr. Za grubo — dziecko się poci i łatwiej o przeziębienie. Za cienko — marznie. Poniżej znajdziesz prostą ściągę, co włożyć dziecku przy danej temperaturze, oraz kilka zasad, dzięki którym łatwiej trafisz z ubiorem. To orientacyjne podpowiedzi — zawsze patrz też na wiatr, słońce i to, czy dziecko biega, czy siedzi w wózku." },
+
+      { typ: "h2", tekst: "Złota zasada: o jedną warstwę więcej niż Ty" },
+      { typ: "p", tekst: "Niemowlę w wózku nie rusza się i szybciej traci ciepło, dlatego ubieramy je zwykle o jedną cienką warstwę więcej niż siebie. Starsze dziecko, które biega po placu zabaw, często potrzebuje tyle samo warstw co dorosły — albo nawet o jedną mniej. Najpewniejszy test to dotknięcie karku: ciepły i suchy oznacza, że jest dobrze; spocony — za grubo; chłodny — dołóż warstwę. Zimne dłonie i nosek nie są miarodajne." },
+
+      { typ: "h2", tekst: "0–5°C: jeszcze prawie zimowo" },
+      { typ: "ul", punkty: [
+        "body lub koszulka z długim rękawem,",
+        "ciepły sweterek, polar albo bluza,",
+        "spodnie ocieplane lub legginsy pod spodnie dresowe,",
+        "kurtka zimowa lub kombinezon (niemowlę),",
+        "czapka zakrywająca uszy, komin, rękawiczki.",
+      ] },
+
+      { typ: "h2", tekst: "6–10°C: chłodna wiosna" },
+      { typ: "ul", punkty: [
+        "body lub bluzka z długim rękawem,",
+        "bluza albo cienki sweterek,",
+        "spodnie dresowe lub jeansy (u niemowląt — półśpiochy i ciepłe skarpetki),",
+        "kurtka przejściowa, najlepiej z kapturem,",
+        "cienka czapka i komin na wiatr.",
+      ] },
+
+      { typ: "h2", tekst: "11–15°C: typowy wiosenny dzień" },
+      { typ: "ul", punkty: [
+        "bluzka z długim rękawem,",
+        "bluza rozpinana lub kamizelka — łatwo ją zdjąć, gdy wyjdzie słońce,",
+        "dresy albo legginsy,",
+        "lekka kurtka lub wiatrówka na zapas,",
+        "dla niemowlęcia cienka czapka, dla starszaka — przy wietrze.",
+      ] },
+      { typ: "p", tekst: "To temperatura, przy której rodzice najczęściej przegrzewają dzieci. Jeśli maluch biega, zwykle wystarczy bluza; kurtkę miej w plecaku lub w koszu wózka." },
+
+      { typ: "h2", tekst: "16–20°C: ciepło, ale nie upał" },
+      { typ: "ul", punkty: [
+        "koszulka z krótkim lub długim rękawem,",
+        "cienka bluza na poranek i wieczór,",
+        "lekkie spodnie lub legginsy,",
+        "dla niemowlęcia w wózku: body z długim rękawem, pajacyk i cienki kocyk pod ręką.",
+      ] },
+
+      { typ: "h2", tekst: "21–25°C: lekko i przewiewnie" },
+      { typ: "ul", punkty: [
+        "bawełniana koszulka z krótkim rękawem lub body,",
+        "cienkie spodnie, spódniczka albo krótkie spodenki,",
+        "czapka lub kapelusz chroniący przed słońcem,",
+        "cienka bluza na wieczór.",
+      ] },
+
+      { typ: "h2", tekst: "Wiatr, deszcz i słońce zmieniają wszystko" },
+      { typ: "p", tekst: "Przy silnym wietrze odczuwalna temperatura bywa o kilka stopni niższa — wtedy przyda się czapka i kurtka z kapturem, nawet gdy termometr pokazuje 12 stopni. W pełnym słońcu jest odwrotnie: dziecko szybciej się nagrzewa, więc lepiej zdjąć jedną warstwę. Na deszczowe dni postaw na kurtkę przeciwdeszczową i kalosze, a w plecaku miej komplet na zmianę." },
+
+      { typ: "h2", tekst: "Warstwy, które łatwo zdjąć" },
+      { typ: "p", tekst: "Na zmienną pogodę najlepiej sprawdzają się cienkie warstwy zamiast jednej grubej: [body i bluzki z długim rękawem](/kolekcje/body-dzieciece), [bluzy i dresy](/kolekcje/dresy-dzieciece) oraz cienkie kamizelki i sweterki. Wszystkie wiosenne propozycje znajdziesz w kolekcji [ubranka na wiosnę dla dzieci](/kolekcje/ubranka-na-wiosne)." },
+    ],
+  },
+  {
+    slug: "jak-ubrac-dziecko-na-wielkanoc",
+    tytul: "Jak ubrać dziecko na Wielkanoc — pomysły dla chłopca, dziewczynki i niemowlęcia",
+    opis: "Święcenie pokarmów, rodzinne śniadanie i wizyta u dziadków — podpowiadamy, jak ubrać dziecko na Wielkanoc odświętnie, ale wygodnie, i co zrobić, gdy pogoda w kwietniu płata figle.",
+    data: "2026-12-10",
+    czasCzytania: 4,
+    kategoria: "Okazje",
+    hue: 50,
+    tresc: [
+      { typ: "p", tekst: "Wielkanoc to dla wielu rodzin pierwsze wiosenne święto „na galowo”: rano święconka, potem rodzinne śniadanie i odwiedziny u dziadków. Dziecko ma wyglądać odświętnie, ale też wytrzymać kilka godzin przy stole, w samochodzie i na dywanie z kuzynami. Oto kilka sprawdzonych pomysłów." },
+
+      { typ: "h2", tekst: "Niemowlę: elegancko, ale na zatrzaski" },
+      { typ: "p", tekst: "U najmłodszych najlepiej sprawdzają się wizytowe pajacyki i komplety zapinane na zatrzaski — wyglądają odświętnie, a przewijanie nie zamienia się w rozbieranie od stóp do głów. Dobrym pomysłem są też komplety z body i półśpiochami w jasnych kolorach albo welurowe komplety z marynarką. Do kościoła dołóż cienki sweterek lub kocyk — w kwietniu w murach bywa chłodno." },
+
+      { typ: "h2", tekst: "Chłopiec: koszula, kamizelka, ogrodniczki" },
+      { typ: "ul", punkty: [
+        "komplet z koszulą lub body z kołnierzykiem i miękkie spodnie,",
+        "sweterkowa kamizelka na koszulę — elegancko i ciepło,",
+        "ogrodniczki jeansowe z bluzką — swobodniej, ale wciąż odświętnie,",
+        "buty, w których dziecko może biegać — po śniadaniu zwykle zaczyna się szukanie zajączka.",
+      ] },
+
+      { typ: "h2", tekst: "Dziewczynka: tunika, legginsy, sweterek" },
+      { typ: "p", tekst: "Pastelowa tunika lub elegancka bluzka z legginsami to strój, w którym dziewczynka będzie wyglądała ładnie przy stole i wygodnie bawiła się po południu. Na chłodny poranek przyda się rozpinany sweterek lub kamizelka z dzianiny." },
+
+      { typ: "h2", tekst: "Pogoda w kwietniu: zawsze warstwa na zapas" },
+      { typ: "p", tekst: "Wielkanoc potrafi być i słoneczna, i śnieżna. Ubieraj dziecko na cebulkę, a w torbie miej dodatkową bluzę i komplet na zmianę — świąteczne śniadanie to też jajka, buraczki i czekoladowe zajączki." },
+
+      { typ: "h2", tekst: "Mały prezent dla babci i dziadka" },
+      { typ: "p", tekst: "Jeśli jedziecie do dziadków, miłym akcentem jest body z napisem, np. „Kocham babcię” — dziadkowie uwielbiają takie zdjęcia. Gotowe propozycje na święta znajdziesz w kolekcji [ubranka na Wielkanoc](/kolekcje/ubranka-na-wielkanoc), a body z napisami w [ubrankach z napisem dla wnuka](/kolekcje/ubranka-z-napisem-dla-wnuka)." },
+    ],
+  },
+  {
     slug: "ubranka-dla-dziecka-z-wrazliwa-skora",
     tytul: "Ubranka dla dziecka z wrażliwą skórą i AZS — jakie materiały wybrać",
     opis: "Skóra dziecka jest cieńsza i bardziej wrażliwa niż skóra dorosłego. Podpowiadamy, jakie materiały wybierać przy podrażnieniach i atopowym zapaleniu skóry (AZS), czego unikać i jak prać ubranka, by nie drażniły.",
@@ -106,7 +203,7 @@ export const ARTYKULY: Artykul[] = [
       { typ: "p", tekst: "Wiosną błoto jest nieuniknione, zwłaszcza w drodze do przedszkola. Wybieraj rzeczy w ciemniejszych lub wzorzystych kolorach, na których mniej widać plamy, i miej pod ręką komplet na zmianę. Kalosze i kurtka przeciwdeszczowa sprawiają, że deszczowy spacer to frajda, a nie problem." },
       { typ: "h2", tekst: "Materiały na wiosnę" },
       { typ: "p", tekst: "Postaw na oddychającą bawełnę i miękkie dzianiny, które grzeją, a jednocześnie nie przegrzewają w ogrzewanych salach. Cieplejsza warstwa niech będzie łatwa do zdjęcia — wiosną dziecko szybko przechodzi z chłodnego poranka w ciepłe południe." },
-      { typ: "p", tekst: "Dobrze skompletowana wiosenna szafa to zestaw warstw, które dowolnie łączysz: kilka koszulek, bluzy, [dresy dziecięce](/kolekcje/dresy-dzieciece) i jedna dobra kurtka przejściowa. Z takim zestawem ubierzesz dziecko na każdą wiosenną niespodziankę." },
+      { typ: "p", tekst: "Dobrze skompletowana wiosenna szafa to zestaw warstw, które dowolnie łączysz: kilka koszulek, bluzy, [dresy dziecięce](/kolekcje/dresy-dzieciece) i jedna dobra kurtka przejściowa. Z takim zestawem ubierzesz dziecko na każdą wiosenną niespodziankę. Gotowe propozycje znajdziesz w kolekcji [ubranka na wiosnę dla dzieci](/kolekcje/ubranka-na-wiosne), a co założyć przy konkretnej pogodzie, podpowiada nasza [ściąga z temperaturami](/blog/jak-ubrac-dziecko-w-zaleznosci-od-temperatury)." },
     ],
   },
   {
@@ -794,7 +891,7 @@ export const ARTYKULY: Artykul[] = [
         "kilka warstw zamiast jednej grubej — w salach bywa ciepło, a na dworze chłodno,",
         "obuwie zmienne z antypoślizgową podeszwą.",
       ] },
-      { typ: "p", tekst: "Zasada jest prosta: im wygodniej i prościej, tym lepiej — i dla dziecka, i dla opiekunów. Proste, wytrzymałe [dresy dziecięce](/kolekcje/dresy-dzieciece) i [komplety](/kolekcje/komplety-dzieciece), których nie żal pobrudzić, sprawdzają się w żłobku i przedszkolu najlepiej." },
+      { typ: "p", tekst: "Zasada jest prosta: im wygodniej i prościej, tym lepiej — i dla dziecka, i dla opiekunów. Proste, wytrzymałe [dresy dziecięce](/kolekcje/dresy-dzieciece) i [komplety](/kolekcje/komplety-dzieciece), których nie żal pobrudzić, sprawdzają się w żłobku i przedszkolu najlepiej. Wszystkie wygodne propozycje zebraliśmy w kolekcji [ubranka do przedszkola i żłobka](/kolekcje/ubranka-do-przedszkola)." },
     ],
   },
   {
@@ -858,7 +955,18 @@ const POLECANE: Record<string, LinkSklep[]> = {
     { tekst: "Body dziecięce", url: "/kolekcje/body-dzieciece" },
     { tekst: "Ubranka dla niemowląt", url: "/produkty?kategoria=niemowleta" },
   ],
+  "jak-ubrac-dziecko-w-zaleznosci-od-temperatury": [
+    { tekst: "Ubranka na wiosnę", url: "/kolekcje/ubranka-na-wiosne" },
+    { tekst: "Dresy dziecięce", url: "/kolekcje/dresy-dzieciece" },
+    { tekst: "Ubranka na zimę", url: "/kolekcje/ubranka-na-zime" },
+  ],
+  "jak-ubrac-dziecko-na-wielkanoc": [
+    { tekst: "Ubranka na Wielkanoc", url: "/kolekcje/ubranka-na-wielkanoc" },
+    { tekst: "Ubranka z napisem dla wnuka", url: "/kolekcje/ubranka-z-napisem-dla-wnuka" },
+    { tekst: "Komplety niemowlęce", url: "/kolekcje/komplety-niemowlece" },
+  ],
   "ubranka-na-wiosne-dla-dziecka": [
+    { tekst: "Ubranka na wiosnę", url: "/kolekcje/ubranka-na-wiosne" },
     { tekst: "Dresy dziecięce", url: "/kolekcje/dresy-dzieciece" },
     { tekst: "Bluzki dla dziewczynki", url: "/kolekcje/bluzki-dla-dziewczynki" },
     { tekst: "Bluzy i bluzki dla chłopca", url: "/kolekcje/bluzy-dla-chlopca" },
@@ -949,6 +1057,7 @@ const POLECANE: Record<string, LinkSklep[]> = {
     { tekst: "Czapki niemowlęce", url: "/kolekcje/czapki-niemowlece" },
   ],
   "ubranka-do-zlobka-i-przedszkola": [
+    { tekst: "Ubranka do przedszkola", url: "/kolekcje/ubranka-do-przedszkola" },
     { tekst: "Dresy dziecięce", url: "/kolekcje/dresy-dzieciece" },
     { tekst: "Komplety dziecięce", url: "/kolekcje/komplety-dzieciece" },
     { tekst: "Spodnie dla chłopca", url: "/kolekcje/spodnie-dla-chlopca" },

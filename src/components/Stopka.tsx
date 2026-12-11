@@ -4,6 +4,8 @@ import { rejestracjeOpakowanTekst } from "@/lib/firma";
 
 // Wybrane kolekcje do linkowania wewnętrznego w stopce (SEO — na każdej stronie).
 const POPULARNE = [
+  "ubranka-na-wiosne",
+  "ubranka-do-przedszkola",
   "spodnie-dla-chlopca",
   "spodnie-dla-dziewczynki",
   "bluzy-dla-chlopca",
@@ -14,6 +16,7 @@ const POPULARNE = [
   "czapki-dzieciece",
   "swetry-meskie",
   "bluzy-meskie",
+  "cienkie-swetry-meskie",
 ]
   .map((s) => KOLEKCJE.find((k) => k.slug === s))
   .filter((k): k is (typeof KOLEKCJE)[number] => !!k);

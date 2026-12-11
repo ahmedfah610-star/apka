@@ -17,7 +17,7 @@ import { rozmiaryTekst, sprzedazOstatnio, wybierzHit } from "@/lib/hitTygodnia";
 import { WYBRANY_HIT } from "@/data/hitTygodnia";
 import { BanerPromocji } from "@/components/BanerPromocji";
 import { sztukNaStanie, zdjeciaDoReklamy } from "@/lib/feedEtykiety";
-import { cieplePierwsze, czyCieply, sezonZimowy, SLUG_ZIMA } from "@/lib/sezon";
+import { cieplePierwsze, czyCieply, sezonWiosenny, sezonZimowy, SLUG_WIOSNA, SLUG_ZIMA } from "@/lib/sezon";
 
 // ISR: strona buduje się i odświeża co 5 minut zamiast przy każdym żądaniu.
 export const revalidate = 900;
@@ -163,7 +163,8 @@ export default async function StronaGlowna() {
   const rzadZima = zima ? roznorodne(zwinWarianty([...cieple].reverse()), 10, zajete) : [];
 
   // Kółka rodzajów (zimą „Na zimę" pierwsze)
-  const rodzaje = (zima ? [{ slug: SLUG_ZIMA, label: "Na zimę" }, ...RODZAJE] : RODZAJE).map((r) => {
+  const sezonowe = zima ? [{ slug: SLUG_ZIMA, label: "Na zimę" }] : sezonWiosenny() ? [{ slug: SLUG_WIOSNA, label: "Na wiosnę" }] : [];
+  const rodzaje = [...sezonowe, ...RODZAJE].map((r) => {
     const kol = KOLEKCJE.find((k) => k.slug === r.slug);
     const lista = kol ? produktyKolekcji(naStanie, kol) : [];
     return { ...r, liczba: lista.length, foto: okladkaKategorii(lista, zajete, kol?.klucze.slice(0, 1)) }; // główne słowo kolekcji („spodnie", nie „dres")
