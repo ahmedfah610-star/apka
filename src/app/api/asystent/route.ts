@@ -78,7 +78,15 @@ export async function POST(req: Request) {
         `\n- Klient pisze z: ${urzadzenie}; jest na stronie sklepu: ${strona || "/"}.`,
     },
   ];
-  const messages: Anthropic.MessageParam[] = historia.map((w) => ({ role: w.rola === "klient" ? "user" : "assistant", content: w.tekst }));
+  const opisKarty = (k: string) => {
+    const [pid, rozm] = k.split("|");
+    const pr = katalog.find((x) => x.id === pid);
+    return pr ? `[${pid}] ${pr.nazwa}${pr.kolor ? `, ${pr.kolor}` : ""}, ${pr.cena} zł${rozm ? `, rozm. ${rozm}` : ""}` : null;
+  };
+  const messages: Anthropic.MessageParam[] = historia.map((w) => {
+    const karty = (w.karty ?? []).map(opisKarty).filter(Boolean);
+    return { role: w.rola === "klient" ? "user" : "assistant", content: karty.length ? `${w.tekst}\n\n(Pokazane karty: ${karty.join("; ")})` : w.tekst };
+  });
 
   const klient = new Anthropic();
   const enc = new TextEncoder();
@@ -114,11 +122,28 @@ export async function POST(req: Request) {
             },
             { signal: req.signal },
           );
+          // Krótki tekst przed wywołaniem narzędzi zwykle powtarza się po wyszukiwaniu — trzymamy go,
+          // dopóki nie wiadomo, czy to odpowiedź, czy wstęp do szukania (dłuższy płynie od razu).
+          let bufor = "";
+          let plynie = false;
           s.on("text", (d) => {
-            odpowiedz += d;
-            wyslij({ t: "tekst", d });
+            if (plynie) {
+              odpowiedz += d;
+              wyslij({ t: "tekst", d });
+              return;
+            }
+            bufor += d;
+            if (bufor.length > 280) {
+              plynie = true;
+              odpowiedz += bufor;
+              wyslij({ t: "tekst", d: bufor });
+            }
           });
           const m = await s.finalMessage();
+          if (!plynie && bufor && m.stop_reason !== "tool_use" && m.stop_reason !== "refusal") {
+            odpowiedz += bufor;
+            wyslij({ t: "tekst", d: bufor });
+          }
           zuzycie.we += m.usage.input_tokens ?? 0;
           zuzycie.wy += m.usage.output_tokens ?? 0;
           zuzycie.zapisCache += m.usage.cache_creation_input_tokens ?? 0;

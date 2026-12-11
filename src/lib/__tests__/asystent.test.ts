@@ -35,6 +35,15 @@ describe("doradca AI — historia od przeglądarki", () => {
     expect(h[0].tekst.length).toBeLessThanOrEqual(LIMITY.znakowWiadomosci + 1 + 6);
     expect(h[0].tekst.endsWith("drugie")).toBe(true);
   });
+  it("zachowuje karty pokazane przez doradcę (tylko poprawne id)", () => {
+    const h = oczyscHistorie([
+      { rola: "klient", tekst: "body 62" },
+      { rola: "doradca", tekst: "Mamy dwa", karty: ["al-m-abc|62", "zly id <script>", 5, "b1", "b2", "b3", "b4"] },
+      { rola: "klient", tekst: "a ten pierwszy w 68?" },
+    ])!;
+    expect(h[1].karty).toEqual(["al-m-abc|62", "b1", "b2", "b3"]);
+    expect(h[0].karty).toBeUndefined();
+  });
   it("bierze tylko ostatnie wiadomości i liczy pytania", () => {
     const dl = Array.from({ length: 40 }, (_, i) => ({ rola: i % 2 ? "doradca" : "klient", tekst: `w${i}` }));
     dl.push({ rola: "klient", tekst: "ostatnie" });

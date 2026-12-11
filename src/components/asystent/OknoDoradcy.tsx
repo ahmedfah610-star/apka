@@ -164,7 +164,7 @@ export function OknoDoradcy({ startowe, onZamknij }: { startowe?: string; onZamk
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id,
-          historia: historia.map((w) => ({ rola: w.rola, tekst: w.tekst })),
+          historia: historia.map((w) => ({ rola: w.rola, tekst: w.tekst, ...(w.karty?.length ? { karty: w.karty.map((k) => (k.rozmiar ? `${k.id}|${k.rozmiar}` : k.id)) } : {}) })),
           urzadzenie: window.matchMedia("(max-width: 767px)").matches ? "telefon" : "komputer",
           strona: sciezka,
           grupa: (() => {

@@ -14,7 +14,9 @@ export const LIMITY = {
   maxTokens: 2000,
 };
 
-export type Wiadomosc = { rola: "klient" | "doradca"; tekst: string };
+export type Wiadomosc = { rola: "klient" | "doradca"; tekst: string; karty?: string[] };
+
+const KARTA = /^[\w-]{1,80}(\|[\w .,/-]{1,12})?$/;
 
 /** Historia od przeglądarki: tylko znane role, tekst przycięty, ostatnie N; ostatnia musi być od klienta. */
 export function oczyscHistorie(wej: unknown): Wiadomosc[] | null {
@@ -25,15 +27,19 @@ export function oczyscHistorie(wej: unknown): Wiadomosc[] | null {
     if (o.rola !== "klient" && o.rola !== "doradca") continue;
     const t = typeof o.tekst === "string" ? o.tekst.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim() : "";
     if (!t) continue;
-    lista.push({ rola: o.rola, tekst: t.slice(0, o.rola === "klient" ? LIMITY.znakowWiadomosci : LIMITY.znakowOdpowiedzi) });
+    // Karty pokazane w odpowiedzi doradcy (id|rozmiar) — żeby model wiedział, o czym mówi klient („ten czerwony”).
+    const karty = o.rola === "doradca" && Array.isArray(o.karty) ? o.karty.filter((k): k is string => typeof k === "string" && KARTA.test(k)).slice(0, 4) : [];
+    lista.push({ rola: o.rola, tekst: t.slice(0, o.rola === "klient" ? LIMITY.znakowWiadomosci : LIMITY.znakowOdpowiedzi), ...(karty.length ? { karty } : {}) });
   }
   if (!lista.length || lista[lista.length - 1].rola !== "klient") return null;
   // Model wymaga naprzemienności i startu od klienta — sklejamy kolejne wiadomości tej samej roli.
   const zlozone: Wiadomosc[] = [];
   for (const w of lista.slice(-LIMITY.wiadomosciWHistorii)) {
     const ost = zlozone[zlozone.length - 1];
-    if (ost && ost.rola === w.rola) ost.tekst = `${ost.tekst}\n${w.tekst}`;
-    else zlozone.push({ ...w });
+    if (ost && ost.rola === w.rola) {
+      ost.tekst = `${ost.tekst}\n${w.tekst}`;
+      if (w.karty) ost.karty = [...(ost.karty ?? []), ...w.karty].slice(-4);
+    } else zlozone.push({ ...w });
   }
   while (zlozone.length && zlozone[0].rola !== "klient") zlozone.shift();
   return zlozone.length ? zlozone : null;
