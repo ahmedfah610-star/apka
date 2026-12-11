@@ -204,7 +204,6 @@ export async function POST(req: Request) {
         odpowiedz,
         karty: karty.map((k) => `${k.id}${k.rozmiar ? `|${k.rozmiar}` : ""}`),
         znaczniki: znaczniki({ pytanie, odpowiedz, bezWynikow, obce: obceKwoty(odpowiedz, ceny), blad, odmowa }),
-        bezWynikow,
         zuzycie,
         urzadzenie,
         strona,

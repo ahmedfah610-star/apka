@@ -75,7 +75,7 @@ export type WynikNarzedzia = {
   tresc: string; // JSON dla modelu
   blad?: boolean;
   karty?: KartaCzatu[]; // tylko pokaz_produkty
-  bezWynikow?: string; // fraza, dla której nic nie znaleziono (do panelu „czego szukają, a nie mamy”)
+  bezWynikow?: string; // fraza, dla której nic nie znaleziono (znacznik rozmowy „nie znalazł”)
   ceny?: number[]; // kwoty, które model mógł zobaczyć (do sprawdzania cen w odpowiedzi)
 };
 

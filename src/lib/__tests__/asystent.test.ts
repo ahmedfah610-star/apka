@@ -162,7 +162,6 @@ describe("doradca AI — panel", () => {
       { rola: "doradca", tekst: "**Mamy** body", karty: ["body-1"] },
     ],
     znaczniki: [],
-    bez_wynikow: [],
     ocena: null,
     koszt_usd: 0.002,
     sprawdzone: false,
@@ -174,14 +173,13 @@ describe("doradca AI — panel", () => {
     { razem: 50, klient: {} },
   ];
   it("łączy zakupy z rozmowami i liczy test A/B", () => {
-    const s = statystyki([r({ id: "a" }), r({ id: "b", znaczniki: ["cena"], ocena: -1, urzadzenie: "komputer", bez_wynikow: ["Kurtka", "kurtka "] })], zam);
+    const s = statystyki([r({ id: "a" }), r({ id: "b", znaczniki: ["cena"], ocena: -1, urzadzenie: "komputer" })], zam);
     expect(s.rozmowy).toBe(2);
     expect(s.zakupy).toEqual({ liczba: 1, kwota: 34.19 });
     expect(s.doSprawdzenia).toBe(1);
     expect(s.ab.z.zamowienia).toBe(1);
     expect(s.ab.bez.kwota).toBe(80);
     expect(s.ab.zDoradca.zamowienia).toBe(1);
-    expect(s.brakujace).toEqual([{ fraza: "kurtka", ile: 2 }]);
     expect(s.kosztUsd).toBeCloseTo(0.004);
   });
   it("podsumowanie i filtry", () => {

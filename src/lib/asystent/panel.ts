@@ -8,7 +8,6 @@ export type WierszRozmowy = {
   grupa: string | null;
   wiadomosci: WiadomoscZapisana[] | null;
   znaczniki: string[] | null;
-  bez_wynikow: string[] | null;
   ocena: number | null;
   koszt_usd: number | string | null;
   sprawdzone: boolean | null;
@@ -83,7 +82,6 @@ export type Statystyki = {
   kosztUsd: number;
   urzadzenia: { telefon: number; komputer: number };
   ab: Record<"z" | "bez", { zamowienia: number; kwota: number }> & { zDoradca: { zamowienia: number; kwota: number } };
-  brakujace: { fraza: string; ile: number }[];
 };
 
 export function statystyki(rozmowy: WierszRozmowy[], zamowienia: ZamowienieAB[]): Statystyki {
@@ -98,9 +96,7 @@ export function statystyki(rozmowy: WierszRozmowy[], zamowienia: ZamowienieAB[])
     kosztUsd: 0,
     urzadzenia: { telefon: 0, komputer: 0 },
     ab: { z: { zamowienia: 0, kwota: 0 }, bez: { zamowienia: 0, kwota: 0 }, zDoradca: { zamowienia: 0, kwota: 0 } },
-    brakujace: [],
   };
-  const brak = new Map<string, number>();
   for (const r of rozmowy) {
     const p = podsumujRozmowe(r, zakupy);
     s.pytania += p.liczba;
@@ -110,10 +106,6 @@ export function statystyki(rozmowy: WierszRozmowy[], zamowienia: ZamowienieAB[])
     s.kosztUsd += Number(r.koszt_usd) || 0;
     if (r.urzadzenie === "telefon") s.urzadzenia.telefon++;
     else s.urzadzenia.komputer++;
-    for (const f of r.bez_wynikow ?? []) {
-      const k = f.trim().toLowerCase();
-      if (k) brak.set(k, (brak.get(k) ?? 0) + 1);
-    }
   }
   for (const [id, kwota] of zakupy) {
     if (!ids.has(id)) continue;
@@ -132,7 +124,6 @@ export function statystyki(rozmowy: WierszRozmowy[], zamowienia: ZamowienieAB[])
       s.ab.zDoradca.kwota += kwota;
     }
   }
-  s.brakujace = [...brak].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([fraza, ile]) => ({ fraza, ile }));
   return s;
 }
 

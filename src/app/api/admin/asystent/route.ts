@@ -32,7 +32,7 @@ export async function GET(req: Request) {
   const [rozm, zam] = await Promise.all([
     sb
       .from("asystent_rozmowy")
-      .select("id, utworzono, urzadzenie, grupa, wiadomosci, znaczniki, bez_wynikow, ocena, koszt_usd, sprawdzone")
+      .select("id, utworzono, urzadzenie, grupa, wiadomosci, znaczniki, ocena, koszt_usd, sprawdzone")
       .gte("utworzono", od)
       .order("utworzono", { ascending: false })
       .limit(1000),

@@ -74,7 +74,6 @@ export async function zapiszTure(d: {
   odpowiedz: string;
   karty: string[];
   znaczniki: string[];
-  bezWynikow: string[];
   zuzycie: Zuzycie;
   urzadzenie: string;
   strona: string;
@@ -83,7 +82,7 @@ export async function zapiszTure(d: {
   const sb = sbService();
   if (!sb || !UUID.test(d.id)) return;
   try {
-    const { data: byl } = await sb.from("asystent_rozmowy").select("znaczniki, bez_wynikow, tokeny_we, tokeny_wy, koszt_usd, wiadomosci").eq("id", d.id).maybeSingle();
+    const { data: byl } = await sb.from("asystent_rozmowy").select("znaczniki, tokeny_we, tokeny_wy, koszt_usd, wiadomosci").eq("id", d.id).maybeSingle();
     // Zapisany przebieg + nowe pytanie i odpowiedź (przy pierwszej turze — historia z przeglądarki).
     const zapisane = ((byl?.wiadomosci as { rola: string; tekst: string; karty?: string[] }[] | null) ?? []);
     const pytanie = d.historia[d.historia.length - 1];
@@ -93,7 +92,6 @@ export async function zapiszTure(d: {
       { rola: "doradca", tekst: maskuj(d.odpowiedz), ...(d.karty.length ? { karty: d.karty } : {}) },
     ].slice(-60);
     const zn = [...new Set([...((byl?.znaczniki as string[] | null) ?? []), ...d.znaczniki])];
-    const bw = [...new Set([...((byl?.bez_wynikow as string[] | null) ?? []), ...d.bezWynikow])].slice(0, 20);
     const { error } = await sb.from("asystent_rozmowy").upsert({
       id: d.id,
       zaktualizowano: new Date().toISOString(),
@@ -102,7 +100,6 @@ export async function zapiszTure(d: {
       grupa: d.grupa,
       wiadomosci,
       znaczniki: zn,
-      bez_wynikow: bw,
       tokeny_we: (Number(byl?.tokeny_we) || 0) + d.zuzycie.we + d.zuzycie.zapisCache + d.zuzycie.odczytCache,
       tokeny_wy: (Number(byl?.tokeny_wy) || 0) + d.zuzycie.wy,
       koszt_usd: (Number(byl?.koszt_usd) || 0) + kosztUsd(d.zuzycie),
