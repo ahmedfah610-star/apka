@@ -58,7 +58,7 @@ export async function POST(req: Request) {
   const historia = oczyscHistorie(body.historia);
   if (!id || !historia) return odmowaJson("Napisz pytanie.", 400);
   if (liczbaPytan(body.historia) > LIMITY.pytanWRozmowie) return odmowaJson("Ta rozmowa jest już bardzo długa — zacznij nową (przycisk ↺ u góry okna).", 429);
-  if (!(await wDziennymLimicie(LIMITY.dziennieWSklepie))) return odmowaJson("Doradca ma dziś przerwę — napisz do nas: amin.kids1@hotmail.com.", 503);
+  if (!(await wDziennymLimicie(LIMITY.dziennieWSklepie))) return odmowaJson("Doradca ma dziś przerwę — skontaktuj się bezpośrednio ze sprzedawcą (przycisk „Zapytaj sprzedawcę” na dole okna).", 503);
 
   const urzadzenie = body.urzadzenie === "telefon" ? "telefon" : "komputer";
   const strona = typeof body.strona === "string" ? body.strona.slice(0, 200) : "";
@@ -189,7 +189,7 @@ export async function POST(req: Request) {
           const t =
             e instanceof Anthropic.RateLimitError
               ? "Mam teraz dużo pytań — spróbuj za chwilę."
-              : "Coś poszło nie tak po mojej stronie. Spróbuj jeszcze raz albo napisz do nas: amin.kids1@hotmail.com.";
+              : "Coś poszło nie tak po mojej stronie. Spróbuj jeszcze raz albo skontaktuj się bezpośrednio ze sprzedawcą.";
           wyslij({ t: "blad", d: t });
           odpowiedz += `\n[błąd: ${t}]`;
         }

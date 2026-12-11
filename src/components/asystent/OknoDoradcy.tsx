@@ -114,8 +114,8 @@ function Karta({ k, onKupTeraz }: { k: KartaCzatu; onKupTeraz: (k: KartaCzatu, r
   );
 }
 
-/** „Napisz do nas” w oknie czatu — wiadomość mailem do sklepu (to samo co formularz na stronie Kontakt). */
-function NapiszDoNas({ onWroc, onWyslane }: { onWroc: () => void; onWyslane: () => void }) {
+/** „Zapytaj sprzedawcę” w oknie czatu — wiadomość mailem do sklepu (to samo co formularz na stronie Kontakt). */
+function ZapytajSprzedawce({ strona, onWroc, onWyslane }: { strona: string; onWroc: () => void; onWyslane: () => void }) {
   const [imie, setImie] = useState("");
   const [email, setEmail] = useState("");
   const [tresc, setTresc] = useState("");
@@ -131,7 +131,7 @@ function NapiszDoNas({ onWroc, onWyslane }: { onWroc: () => void; onWyslane: () 
       const r = await fetch("/api/kontakt", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imie, email, wiadomosc: tresc, hp }),
+        body: JSON.stringify({ imie, email, wiadomosc: `${tresc}\n\n— wysłane z czatu doradcy AI, strona: bobas-shopping.pl${strona}`, hp }),
       });
       const d = (await r.json().catch(() => ({}))) as { ok?: boolean; blad?: string };
       if (!r.ok || d.ok === false) {
@@ -150,7 +150,7 @@ function NapiszDoNas({ onWroc, onWyslane }: { onWroc: () => void; onWyslane: () 
       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
         <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#e6f3ec] text-[26px] text-[#0f7a55]">✓</div>
         <p className="text-[15px] font-bold">Wiadomość wysłana!</p>
-        <p className="text-[13.5px] text-ink-2">Odpowiemy na podany e-mail — zwykle tego samego dnia roboczego.</p>
+        <p className="text-[13.5px] text-ink-2">Sprzedawca odpowie na podany e-mail — zwykle tego samego dnia roboczego.</p>
         <button type="button" onClick={onWroc} className="mt-2 rounded-xl border-[1.5px] border-ink px-4 py-2 text-[13.5px] font-bold">
           Wróć do doradcy
         </button>
@@ -161,11 +161,11 @@ function NapiszDoNas({ onWroc, onWyslane }: { onWroc: () => void; onWyslane: () 
       <button type="button" onClick={onWroc} className="text-[13px] font-semibold text-ink-2 hover:text-ink">
         ‹ Wróć do doradcy
       </button>
-      <p className="text-[15px] font-extrabold">Napisz do nas</p>
-      <p className="text-[12.5px] text-ink-2">Odpisze człowiek z bobas-shopping — mailem, zwykle tego samego dnia roboczego.</p>
+      <p className="text-[15px] font-extrabold">Zapytaj sprzedawcę</p>
+      <p className="text-[12.5px] text-ink-2">Odpisze sprzedawca z bobas-shopping — mailem, zwykle tego samego dnia roboczego.</p>
       <input className={pole} value={imie} onChange={(e) => setImie(e.target.value)} placeholder="Imię" autoComplete="given-name" required maxLength={60} />
       <input className={pole} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-mail" type="email" autoComplete="email" inputMode="email" required />
-      <textarea className={`${pole} min-h-[110px] resize-none`} value={tresc} onChange={(e) => setTresc(e.target.value.slice(0, 3000))} placeholder="Treść wiadomości" required minLength={5} />
+      <textarea className={`${pole} min-h-[110px] resize-none`} value={tresc} onChange={(e) => setTresc(e.target.value.slice(0, 3000))} placeholder="Twoje pytanie do sprzedawcy" required minLength={5} />
       <input value={hp} onChange={(e) => setHp(e.target.value)} className="hidden" tabIndex={-1} autoComplete="off" aria-hidden />
       {blad ? <p className="text-[13px] font-semibold text-cena">{blad}</p> : null}
       <button type="submit" disabled={stan === "wysylam"} className="w-full rounded-xl bg-ink py-3 text-[14.5px] font-bold text-white disabled:opacity-50">
@@ -372,7 +372,8 @@ export function OknoDoradcy({ startowe, onZamknij }: { startowe?: string; onZamk
         </p>
 
         {kontakt ? (
-          <NapiszDoNas
+          <ZapytajSprzedawce
+            strona={sciezka}
             onWroc={() => setKontakt(false)}
             onWyslane={() => {
               fetch("/api/asystent/ocena", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: rozmowa.id, czlowiek: true }) }).catch(() => {});
@@ -408,6 +409,15 @@ export function OknoDoradcy({ startowe, onZamknij }: { startowe?: string; onZamk
                   </div>
                 ) : null}
                 {w.karty?.map((k) => <Karta key={k.id} k={k} onKupTeraz={otworzKupTeraz} />)}
+                {/sprzedawc/i.test(w.tekst) && !(pisze && i === wiadomosci.length - 1) ? (
+                  <button
+                    type="button"
+                    onClick={() => setKontakt(true)}
+                    className="flex items-center gap-2 rounded-xl border-[1.5px] border-ink bg-white px-3.5 py-2 text-[13px] font-bold text-ink hover:bg-szary"
+                  >
+                    ✉️ Zapytaj sprzedawcę
+                  </button>
+                ) : null}
                 {i === ostatniaDoradcy && !pisze && w.tekst && !w.blad ? (
                   <div className="flex items-center gap-1.5 pl-1 text-[11.5px] text-ink-2">
                     {w.ocena ? (
@@ -465,7 +475,7 @@ export function OknoDoradcy({ startowe, onZamknij }: { startowe?: string; onZamk
           <div className="flex items-center justify-between gap-2 px-3.5 pb-[calc(8px+env(safe-area-inset-bottom))] pt-0.5 text-[11px] text-ink-2">
             <span>Rozmowy zapisujemy anonimowo na 30 dni</span>
             <button type="button" onClick={() => setKontakt(true)} className="shrink-0 rounded-full border border-linia-2 bg-white px-3 py-1.5 text-[12.5px] font-bold text-ink hover:border-ink">
-              ✉️ Napisz do nas
+              ✉️ Zapytaj sprzedawcę
             </button>
           </div>
         )}

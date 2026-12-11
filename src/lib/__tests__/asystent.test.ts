@@ -120,6 +120,9 @@ describe("doradca AI — wiedza i ustawienia", () => {
     expect(ZASADY).toContain(ODPOWIEDZ_POZA_TEMATEM);
     expect(ZASADY).toMatch(/150|darmow/i);
     expect(ZASADY).not.toMatch(/sk-ant-/);
+    // Kontakt tylko przez „Zapytaj sprzedawcę” — bez maila i telefonu w odpowiedziach.
+    expect(ZASADY).not.toMatch(/hotmail|793 878/);
+    expect(ZASADY).toContain("Zapytaj sprzedawcę");
   });
   it("wiedza bieżąca nie wymienia opcji darmowej dostawy", () => {
     const w = wiedzaBiezaca({ ustawienia: DOMYSLNA_DOSTAWA, promocja: null, terminDostawy: "jutro", dzis: "czwartek 11 grudnia 2026", wskazowki: "Polecaj komplety" });
