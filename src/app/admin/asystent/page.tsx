@@ -13,10 +13,9 @@ type Dane = {
   statystyki: Statystyki;
   lista: PodsumowanieRozmowy[];
 };
-type Pelna = { id: string; utworzono: string; urzadzenie: string | null; strona: string | null; grupa: string | null; wiadomosci: { rola: string; tekst: string; karty?: string[] }[]; znaczniki: string[]; bez_wynikow: string[]; ocena: number | null; koszt_usd: number; tokeny_we: number; tokeny_wy: number; sprawdzone: boolean };
+type Pelna = { id: string; utworzono: string; urzadzenie: string | null; strona: string | null; grupa: string | null; wiadomosci: { rola: string; tekst: string; karty?: string[] }[]; znaczniki: string[]; bez_wynikow: string[]; ocena: number | null; sprawdzone: boolean };
 
 const zl = (n: number) => `${n.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} zł`;
-const KURS_USD = 4; // orientacyjnie, do pokazania kosztu w złotówkach
 const kiedy = (iso: string) => {
   const d = new Date(iso);
   const godz = d.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
@@ -56,11 +55,6 @@ function Ustawienia({ u, onZapis }: { u: UstawieniaDoradcy; onZapis: (u: Ustawie
         <label className="flex items-center gap-2.5 text-[14px]">
           <input type="checkbox" checked={w.wlaczony} onChange={(e) => setW({ ...w, wlaczony: e.target.checked })} className="h-4 w-4" />
           Doradca włączony w sklepie
-        </label>
-        <label className="text-[14px]">
-          Test A/B — doradcę widzi <strong>{w.procent}%</strong> odwiedzających
-          <input type="range" min={0} max={100} step={5} value={w.procent} onChange={(e) => setW({ ...w, procent: Number(e.target.value) })} className="mt-1 block w-full" />
-          <span className="text-[12px] text-ink-2">Druga część nie widzi go wcale — porównasz, która grupa częściej kupuje. 100% = wszyscy.</span>
         </label>
         <label className="text-[14px] md:col-span-2">
           Wskazówki dla doradcy (np. „W tym tygodniu polecaj komplety świąteczne”, „Body XYZ szyte jest na mniejszy rozmiar”)
@@ -116,7 +110,7 @@ function Rozmowa({ id, onZamknij, onSprawdzone }: { id: string; onZamknij: () =>
             <p className="text-[15px] font-bold">Rozmowa{r ? ` · ${kiedy(r.utworzono)}` : ""}</p>
             {r ? (
               <p className="truncate text-[12px] text-ink-2">
-                {r.urzadzenie} · {r.strona} · grupa {r.grupa} · {(Number(r.koszt_usd) * KURS_USD * 100).toFixed(1)} gr · {r.tokeny_we + r.tokeny_wy} tokenów
+                {r.urzadzenie} · {r.strona}
               </p>
             ) : null}
           </div>
@@ -195,7 +189,7 @@ export default function AdminAsystent() {
   useEffect(wczytaj, [wczytaj]);
 
   async function zapisz(u: UstawieniaDoradcy): Promise<string> {
-    const r = await fetch("/api/admin/asystent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ akcja: "ustawienia", ustawienia: u }) });
+    const r = await fetch("/api/admin/asystent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ akcja: "ustawienia", ustawienia: { ...u, procent: 100 } }) });
     const x = (await r.json().catch(() => ({}))) as { ok?: boolean; blad?: string; ustawienia?: UstawieniaDoradcy };
     if (!x.ok) return x.blad || "Nie udało się zapisać.";
     setD((p) => (p && x.ustawienia ? { ...p, ustawienia: x.ustawienia } : p));
@@ -211,7 +205,7 @@ export default function AdminAsystent() {
           <h1 className="text-[26px] font-bold tracking-tight">Doradca AI</h1>
           {d ? (
             <p className="text-[14px] text-ink-2">
-              {d.wylaczonyZmienna ? "● Wyłączony zmienną ASYSTENT_WYLACZONY" : d.ustawienia.wlaczony ? "● Włączony" : "○ Wyłączony"} · test A/B: {d.ustawienia.procent}% odwiedzających
+              {d.wylaczonyZmienna ? "● Wyłączony zmienną ASYSTENT_WYLACZONY" : d.ustawienia.wlaczony ? "● Włączony" : "○ Wyłączony"}
               {!d.kluczApi ? " · brak ANTHROPIC_API_KEY w Vercel!" : ""}
             </p>
           ) : null}
@@ -234,23 +228,12 @@ export default function AdminAsystent() {
 
       {d && s ? (
         <>
-          <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
             <Kafel tytul="Rozmowy" wartosc={String(s.rozmowy)} opis={`${s.pytania} pytań · 📱 ${s.urzadzenia.telefon} / 💻 ${s.urzadzenia.komputer}`} />
             <Kafel tytul="Zakończone zakupem" wartosc={String(s.zakupy.liczba)} opis={s.rozmowy ? `${Math.round((s.zakupy.liczba / s.rozmowy) * 100)}% rozmów · ${zl(s.zakupy.kwota)}` : "—"} />
             <Kafel tytul="Do sprawdzenia" wartosc={String(s.doSprawdzenia)} opis="oznaczone automatycznie" alarm={s.doSprawdzenia > 0} />
             <Kafel tytul="Ocena klientów" wartosc={ocen ? `👍 ${Math.round((s.oceny.dobre / ocen) * 100)}%` : "—"} opis={`${ocen} ocen`} />
-            <Kafel tytul="Koszt (Haiku 5.5)" wartosc={zl(s.kosztUsd * KURS_USD)} opis={s.rozmowy ? `≈${((s.kosztUsd * KURS_USD * 100) / s.rozmowy).toFixed(1)} gr / rozmowę` : `$${s.kosztUsd.toFixed(3)}`} />
-            <Kafel
-              tytul="Test A/B — zamówienia"
-              wartosc={`${s.ab.z.zamowienia} vs ${s.ab.bez.zamowienia}`}
-              opis={`z doradcą ${zl(s.ab.z.kwota)} · bez ${zl(s.ab.bez.kwota)}`}
-            />
           </div>
-          {d.ustawienia.procent > 0 && d.ustawienia.procent < 100 && d.ustawienia.procent !== 50 ? (
-            <p className="-mt-3 mb-4 text-[12px] text-ink-2">
-              Uwaga: grupy nie są równe ({d.ustawienia.procent}% / {100 - d.ustawienia.procent}%) — porównuj zamówienia proporcjonalnie.
-            </p>
-          ) : null}
 
           <Ustawienia key={JSON.stringify(d.ustawienia)} u={d.ustawienia} onZapis={zapisz} />
 
@@ -323,7 +306,7 @@ export default function AdminAsystent() {
               ))}
             </div>
           )}
-          <p className="mt-3 text-[12px] text-ink-2">Rozmowy są anonimowe (e-maile i telefony zamaskowane) i kasują się same po 30 dniach. Koszt w zł liczony orientacyjnie po 4 zł/$.</p>
+          <p className="mt-3 text-[12px] text-ink-2">Rozmowy są anonimowe (e-maile i telefony zamaskowane) i kasują się same po 30 dniach.</p>
         </>
       ) : null}
 

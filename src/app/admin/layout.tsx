@@ -29,7 +29,6 @@ const DZIALY: Dzial[] = [
     ikona: ikona("M6 7h12l-1 13H7L6 7Zm3 0V5.5a3 3 0 0 1 6 0V7"),
     strony: [
       { href: "/admin/zamowienia", label: "Zamówienia" },
-      { href: "/admin/pakowanie", label: "Do pakowania" },
       { href: "/admin/pytania", label: "Pytania klientów" },
       { href: "/admin/asystent", label: "Doradca AI" },
       { href: "/admin/maile", label: "Maile" },

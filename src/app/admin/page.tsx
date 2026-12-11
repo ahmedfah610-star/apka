@@ -161,10 +161,10 @@ export default function PulpitAdmina() {
             ) : null}
             {doWyslania > 0 ? (
               <Zadanie
-                href="/admin/pakowanie"
+                href="/admin/zamowienia"
                 ile={doWyslania}
                 tytul="Zamówienia do wysłania"
-                opis={spoznione ? `${spoznione} czeka ponad 24 h — wyślij jak najszybciej` : "Opłacone — lista do pakowania"}
+                opis={spoznione ? `${spoznione} czeka ponad 24 h — wyślij jak najszybciej` : "Opłacone — czekają na wysyłkę"}
                 pilne
               />
             ) : null}
