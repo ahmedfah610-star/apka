@@ -111,3 +111,28 @@ export function ZapytajDoradce({ nazwa }: { nazwa: string }) {
     </button>
   );
 }
+
+/** Strona główna, „Nie wiesz, jaki rozmiar wybrać?” — doradca AI albo kontakt ze sklepem. */
+export function PrzyciskiPomocy() {
+  const { widoczny, otworz } = useDoradca();
+  return (
+    <div className="flex flex-wrap gap-2.5">
+      {widoczny ? (
+        <button
+          type="button"
+          onClick={() => otworz()}
+          className="flex items-center gap-2 rounded-lg bg-ink px-4 py-2.5 text-[14px] font-bold text-white hover:bg-akcent"
+        >
+          <span className="rounded-full bg-[#0f7a55] px-1.5 py-0.5 text-[10.5px] tracking-wide">AI</span>
+          Spytaj doradcę AI
+        </button>
+      ) : null}
+      <a
+        href="/kontakt"
+        className={`rounded-lg px-4 py-2.5 text-[14px] font-bold no-underline ${widoczny ? "border border-linia-2 text-ink hover:border-ink" : "bg-ink text-white hover:bg-akcent"}`}
+      >
+        Skontaktuj się z nami
+      </a>
+    </div>
+  );
+}

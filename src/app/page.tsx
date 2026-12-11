@@ -17,6 +17,7 @@ import { rozmiaryTekst, sprzedazOstatnio, wybierzHit } from "@/lib/hitTygodnia";
 import { WYBRANY_HIT } from "@/data/hitTygodnia";
 import { BanerPromocji } from "@/components/BanerPromocji";
 import { sztukNaStanie, zdjeciaDoReklamy } from "@/lib/feedEtykiety";
+import { PrzyciskiPomocy } from "@/components/asystent/Doradca";
 import { cieplePierwsze, czyCieply, sezonWiosenny, sezonZimowy, SLUG_WIOSNA, SLUG_ZIMA } from "@/lib/sezon";
 
 // ISR: strona buduje się i odświeża co 5 minut zamiast przy każdym żądaniu.
@@ -326,17 +327,10 @@ export default async function StronaGlowna() {
           <div>
             <h2 className="text-[18px] font-extrabold tracking-tight">Nie wiesz, jaki rozmiar wybrać?</h2>
             <p className="text-[14px] text-ink-2">
-              Sprawdź <Link href="/rozmiary" className="font-semibold text-akcent">tabelę rozmiarów</Link> albo napisz — podpowiemy na podstawie wzrostu dziecka.
+              Sprawdź <Link href="/rozmiary" className="font-semibold text-akcent">tabelę rozmiarów</Link>, zapytaj doradcę AI albo skontaktuj się z nami bezpośrednio — podpowiemy na podstawie wzrostu dziecka.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2.5">
-            <a href="tel:+48793878222" className="rounded-lg bg-ink px-4 py-2.5 text-[14px] font-bold text-white no-underline hover:bg-akcent">
-              +48 793 878 222
-            </a>
-            <a href="mailto:amin.kids1@hotmail.com" className="rounded-lg border border-linia-2 px-4 py-2.5 text-[14px] font-bold text-ink no-underline hover:border-ink">
-              amin.kids1@hotmail.com
-            </a>
-          </div>
+          <PrzyciskiPomocy />
         </section>
       </main>
 
