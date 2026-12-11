@@ -134,6 +134,15 @@ export function szukajProduktow(katalog: Produkt[], wej: Record<string, unknown>
   };
 }
 
+/** Rozmiar, którego dotyczą wymiary w ogólnym opisie (oferty scalone z Allegro: opis z jednej oferty). */
+export function rozmiarWymiarowOpisu(opis: string, rozmiary: string[]): string | null {
+  const m = opis.match(/(?:WZROST|ROZMIAR)\s*:?\s*(\d{2,3})(?:\s*-\s*\d{2,3})?\s*(?:cm|CM)/);
+  return m && rozmiary.includes(m[1]) ? m[1] : null;
+}
+
+/** Liczby z wymiarów w opisie rozmiaru (do wykrycia opisów przepisanych z jednego rozmiaru). */
+const liczbyWymiarow = (t: string) => (t.match(/(?:pach|całkowit|kroku|pasie|rękawa)[^\d]{0,30}(\d{2,3})/gi) ?? []).map((x) => x.replace(/\D/g, "")).join(",");
+
 export function szczegolyProduktu(katalog: Produkt[], wej: Record<string, unknown>, promo: Promo): WynikNarzedzia {
   const id = tekst(wej.id, 80);
   const p = id ? katalog.find((x) => x.id === id && !x.ukryty) : undefined;
@@ -145,6 +154,13 @@ export function szczegolyProduktu(katalog: Produkt[], wej: Record<string, unknow
     const h = p.opisRozmiary?.[r];
     if (h) wymiary[r] = bezHtml(h).slice(-600); // wymiary są zwykle na końcu opisu rozmiaru
   }
+  const uwagi: string[] = [];
+  const doRozmiaru = rozm.length > 1 && !Object.keys(wymiary).length ? rozmiarWymiarowOpisu(opis, rozm) : null;
+  if (doRozmiaru)
+    uwagi.push(`Wymiary w opisie dotyczą TYLKO rozmiaru ${doRozmiaru}. Dla pozostałych rozmiarów nie znamy dokładnych wymiarów — nie przypisuj im tych liczb (możesz odesłać do sprzedawcy).`);
+  const zestawy = Object.values(wymiary).map(liczbyWymiarow).filter(Boolean);
+  if (zestawy.length >= 2 && new Set(zestawy).size === 1)
+    uwagi.push("Opisy kilku rozmiarów mają IDENTYCZNE wymiary — prawdopodobnie przepisane z jednego rozmiaru. Nie podawaj ich jako pewnych; dobieraj rozmiar po wzroście i zaproponuj kontakt ze sprzedawcą.");
   return {
     tresc: JSON.stringify({
       id: p.id,
@@ -157,6 +173,7 @@ export function szczegolyProduktu(katalog: Produkt[], wej: Record<string, unknow
       rozmiary: rozm.map((r) => ({ rozmiar: r, sztuk: p.stanRozmiary ? p.stanRozmiary[r] ?? 0 : p.stan ?? null })),
       opis,
       opisy_rozmiarow: wymiary,
+      ...(uwagi.length ? { uwagi } : {}),
     }),
     ceny: [p.cena, cenaKod(p.cena, promo) ?? p.cena],
   };

@@ -110,6 +110,21 @@ describe("doradca AI — narzędzia (tylko katalog sklepu)", () => {
     expect(w.karty![0].url.startsWith("/produkty/")).toBe(true);
     expect(JSON.parse(w.tresc).uwagi.join(" ")).toMatch(/68 niedostępny/);
   });
+  it("wymiary z opisu przypisane do jednego rozmiaru i ostrzeżenie o identycznych wymiarach", () => {
+    const kat = [
+      p({ id: "paj", nazwa: "Pajacyk", rozmiary: ["62", "68", "74"], stanRozmiary: { "62": 1, "68": 1, "74": 1 }, opisHtml: "<p>Wymiary: • WZROST :74 cm • Długość całkowita (bez stóp): 51 cm</p>" }),
+      p({
+        id: "spo",
+        nazwa: "Spodnie",
+        rozmiary: ["86", "92"],
+        stanRozmiary: { "86": 1, "92": 1 },
+        opisRozmiary: { "86": "Szerokość w pasie: 20 cm Długość całkowita: 45 cm Długość od kroku: 30 cm", "92": "Szerokość w pasie: 20 cm Długość całkowita: 45 cm Długość od kroku: 30 cm" },
+      }),
+    ];
+    expect(JSON.parse(szczegolyProduktu(kat, { id: "paj" }, null).tresc).uwagi[0]).toMatch(/TYLKO rozmiaru 74/);
+    expect(JSON.parse(szczegolyProduktu(kat, { id: "spo" }, null).tresc).uwagi[0]).toMatch(/IDENTYCZNE/);
+    expect(JSON.parse(szczegolyProduktu(KATALOG, { id: "body-1" }, null).tresc).uwagi).toBeUndefined();
+  });
   it("rozmiary na stanie posortowane", () => {
     expect(rozmiaryNaStanie(KATALOG[0])).toEqual(["62", "74"]);
   });

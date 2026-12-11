@@ -140,7 +140,10 @@ export async function POST(req: Request) {
             }
           });
           const m = await s.finalMessage();
-          if (!plynie && bufor && m.stop_reason !== "tool_use" && m.stop_reason !== "refusal") {
+          // Wstęp przed WYSZUKIWANIEM odrzucamy (powtarza się po wynikach); tekst przed samym
+          // pokazaniem kart to zwykle właściwa odpowiedź (np. „wybierz 74”) — ten zostaje.
+          const szuka = m.content.some((b) => b.type === "tool_use" && b.name !== "pokaz_produkty");
+          if (!plynie && bufor && !(m.stop_reason === "tool_use" && szuka) && m.stop_reason !== "refusal") {
             odpowiedz += bufor;
             wyslij({ t: "tekst", d: bufor });
           }
