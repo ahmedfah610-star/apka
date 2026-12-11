@@ -1,19 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { OPIS_ZNACZNIKA, type Filtr, type PodsumowanieRozmowy, type Statystyki } from "@/lib/asystent/panel";
+import { useEffect, useState } from "react";
+import type { PodsumowanieRozmowy } from "@/lib/asystent/panel";
 import type { UstawieniaDoradcy } from "@/lib/asystent/magazyn";
 
 type Dane = {
   tabela: boolean;
-  bladTabeli: string | null;
   ustawienia: UstawieniaDoradcy;
   wylaczonyZmienna: boolean;
   kluczApi: boolean;
-  statystyki: Statystyki;
   lista: PodsumowanieRozmowy[];
 };
-type Pelna = { id: string; utworzono: string; urzadzenie: string | null; strona: string | null; grupa: string | null; wiadomosci: { rola: string; tekst: string; karty?: string[] }[]; znaczniki: string[]; bez_wynikow: string[]; ocena: number | null; sprawdzone: boolean };
+type Pelna = { id: string; utworzono: string; urzadzenie: string | null; strona: string | null; wiadomosci: { rola: string; tekst: string; karty?: string[] }[] };
 
 const zl = (n: number) => `${n.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} zł`;
 const kiedy = (iso: string) => {
@@ -23,25 +21,6 @@ const kiedy = (iso: string) => {
   if (d.toDateString() === new Date(Date.now() - 86400000).toDateString()) return `wczoraj ${godz}`;
   return `${d.toLocaleDateString("pl-PL", { day: "numeric", month: "short" })} ${godz}`;
 };
-const KOLOR: Record<string, string> = {
-  "zla-ocena": "bg-[oklch(95%_0.04_25)] text-[oklch(45%_0.17_25)]",
-  cena: "bg-[oklch(95%_0.05_70)] text-[oklch(45%_0.12_60)]",
-  blad: "bg-[oklch(95%_0.04_25)] text-[oklch(45%_0.17_25)]",
-  czlowiek: "bg-[oklch(95%_0.03_260)] text-[oklch(42%_0.12_260)]",
-  "nie-znalazl": "bg-[oklch(95%_0.05_70)] text-[oklch(45%_0.12_60)]",
-  "nie-na-temat": "bg-szary text-ink-2",
-  zakup: "bg-[#e6f3ec] text-[#0f7a55]",
-};
-
-function Kafel({ tytul, wartosc, opis, alarm }: { tytul: string; wartosc: string; opis?: string; alarm?: boolean }) {
-  return (
-    <div className={`rounded-xl border bg-white px-4 py-3 ${alarm ? "border-[oklch(75%_0.12_60)]" : "border-linia"}`}>
-      <p className="text-[12px] font-semibold text-ink-2">{tytul}</p>
-      <p className="mt-0.5 text-[22px] font-extrabold tracking-tight">{wartosc}</p>
-      {opis ? <p className="text-[12px] text-ink-2">{opis}</p> : null}
-    </div>
-  );
-}
 
 function Ustawienia({ u, onZapis }: { u: UstawieniaDoradcy; onZapis: (u: UstawieniaDoradcy) => Promise<string> }) {
   const [w, setW] = useState(u);
@@ -51,12 +30,12 @@ function Ustawienia({ u, onZapis }: { u: UstawieniaDoradcy; onZapis: (u: Ustawie
   return (
     <details className="mb-5 rounded-xl border border-linia bg-white px-4 py-3">
       <summary className="cursor-pointer text-[14px] font-bold">Ustawienia doradcy</summary>
-      <div className="mt-3 grid gap-4 md:grid-cols-2">
+      <div className="mt-3 grid gap-4">
         <label className="flex items-center gap-2.5 text-[14px]">
           <input type="checkbox" checked={w.wlaczony} onChange={(e) => setW({ ...w, wlaczony: e.target.checked })} className="h-4 w-4" />
           Doradca włączony w sklepie
         </label>
-        <label className="text-[14px] md:col-span-2">
+        <label className="text-[14px]">
           Wskazówki dla doradcy (np. „W tym tygodniu polecaj komplety świąteczne”, „Body XYZ szyte jest na mniejszy rozmiar”)
           <textarea
             value={w.wskazowki}
@@ -86,7 +65,7 @@ function Ustawienia({ u, onZapis }: { u: UstawieniaDoradcy; onZapis: (u: Ustawie
   );
 }
 
-function Rozmowa({ id, onZamknij, onSprawdzone }: { id: string; onZamknij: () => void; onSprawdzone: (id: string, s: boolean) => void }) {
+function Rozmowa({ id, onZamknij }: { id: string; onZamknij: () => void }) {
   const [r, setR] = useState<Pelna | null>(null);
   const [blad, setBlad] = useState("");
   useEffect(() => {
@@ -95,13 +74,6 @@ function Rozmowa({ id, onZamknij, onSprawdzone }: { id: string; onZamknij: () =>
       .then((d) => (d.ok ? setR(d.rozmowa) : setBlad(d.blad || "Nie udało się wczytać.")))
       .catch(() => setBlad("Brak połączenia."));
   }, [id]);
-  async function oznacz(s: boolean) {
-    const x = await fetch("/api/admin/asystent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ akcja: s ? "sprawdzone" : "do-sprawdzenia", id }) });
-    if (x.ok) {
-      setR((p) => (p ? { ...p, sprawdzone: s } : p));
-      onSprawdzone(id, s);
-    }
-  }
   return (
     <div className="fixed inset-0 z-[80] flex justify-end bg-black/30" onClick={(e) => e.target === e.currentTarget && onZamknij()}>
       <div className="flex h-full w-full max-w-[520px] flex-col bg-white shadow-2xl">
@@ -146,47 +118,23 @@ function Rozmowa({ id, onZamknij, onSprawdzone }: { id: string; onZamknij: () =>
             </div>
           ))}
         </div>
-        {r ? (
-          <div className="border-t border-linia px-4 py-3">
-            <div className="mb-2 flex flex-wrap gap-1.5">
-              {r.znaczniki.map((z) => (
-                <span key={z} className={`rounded-md px-2 py-0.5 text-[11.5px] font-semibold ${KOLOR[z] ?? "bg-szary"}`}>
-                  {OPIS_ZNACZNIKA[z] ?? z}
-                </span>
-              ))}
-              {r.bez_wynikow.length ? <span className="text-[12px] text-ink-2">Szukał(a): {r.bez_wynikow.join(", ")}</span> : null}
-            </div>
-            {r.sprawdzone ? (
-              <button type="button" onClick={() => oznacz(false)} className="rounded-lg border border-linia-2 px-3 py-2 text-[13px] font-semibold">
-                ✓ Sprawdzone — cofnij
-              </button>
-            ) : (
-              <button type="button" onClick={() => oznacz(true)} className="rounded-lg bg-ink px-4 py-2 text-[13px] font-bold text-white">
-                Sprawdzone, OK
-              </button>
-            )}
-            <p className="mt-2 text-[12px] text-ink-2">Coś odpowiedział źle? Dopisz poprawkę w „Wskazówkach dla doradcy” — zastosuje ją w kolejnych rozmowach.</p>
-          </div>
-        ) : null}
+        <p className="border-t border-linia px-4 py-3 text-[12px] text-ink-2">Coś odpowiedział źle? Dopisz poprawkę w „Wskazówkach dla doradcy” — zastosuje ją w kolejnych rozmowach.</p>
       </div>
     </div>
   );
 }
 
 export default function AdminAsystent() {
-  const [dni, setDni] = useState(7);
-  const [filtr, setFiltr] = useState<Filtr>("sprawdz");
   const [d, setD] = useState<Dane | null>(null);
   const [blad, setBlad] = useState("");
   const [otwarta, setOtwarta] = useState<string | null>(null);
 
-  const wczytaj = useCallback(() => {
-    fetch(`/api/admin/asystent?dni=${dni}&filtr=${filtr}`)
+  useEffect(() => {
+    fetch("/api/admin/asystent?dni=30&filtr=wszystkie")
       .then((r) => r.json())
       .then((x) => (x.ok ? setD(x) : setBlad(x.blad || "Nie udało się wczytać.")))
       .catch(() => setBlad("Nie udało się wczytać."));
-  }, [dni, filtr]);
-  useEffect(wczytaj, [wczytaj]);
+  }, []);
 
   async function zapisz(u: UstawieniaDoradcy): Promise<string> {
     const r = await fetch("/api/admin/asystent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ akcja: "ustawienia", ustawienia: { ...u, procent: 100 } }) });
@@ -196,25 +144,17 @@ export default function AdminAsystent() {
     return "✓ Zapisane";
   }
 
-  const s = d?.statystyki;
-  const ocen = s ? s.oceny.dobre + s.oceny.zle : 0;
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] font-bold tracking-tight">Doradca AI</h1>
-          {d ? (
-            <p className="text-[14px] text-ink-2">
-              {d.wylaczonyZmienna ? "● Wyłączony zmienną ASYSTENT_WYLACZONY" : d.ustawienia.wlaczony ? "● Włączony" : "○ Wyłączony"}
-              {!d.kluczApi ? " · brak ANTHROPIC_API_KEY w Vercel!" : ""}
-            </p>
-          ) : null}
-        </div>
-        <select value={dni} onChange={(e) => setDni(Number(e.target.value))} className="rounded-lg border border-linia-2 bg-white px-3 py-2 text-[14px]">
-          <option value={1}>Dziś i wczoraj</option>
-          <option value={7}>Ostatnie 7 dni</option>
-          <option value={30}>Ostatnie 30 dni</option>
-        </select>
+      <div className="mb-4">
+        <h1 className="text-[26px] font-bold tracking-tight">Doradca AI</h1>
+        {d ? (
+          <p className="text-[14px] text-ink-2">
+            {d.wylaczonyZmienna ? "● Wyłączony zmienną ASYSTENT_WYLACZONY" : d.ustawienia.wlaczony ? "● Włączony" : "○ Wyłączony"}
+            {!d.kluczApi ? " · brak ANTHROPIC_API_KEY w Vercel!" : ""}
+            {d.tabela ? ` · ${d.lista.length} ${d.lista.length === 1 ? "rozmowa" : "rozmów"} z ostatnich 30 dni` : ""}
+          </p>
+        ) : null}
       </div>
 
       {blad ? <p className="mb-4 text-[14px] text-cena">{blad}</p> : null}
@@ -226,55 +166,12 @@ export default function AdminAsystent() {
         </div>
       ) : null}
 
-      {d && s ? (
+      {d ? (
         <>
-          <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <Kafel tytul="Rozmowy" wartosc={String(s.rozmowy)} opis={`${s.pytania} pytań · 📱 ${s.urzadzenia.telefon} / 💻 ${s.urzadzenia.komputer}`} />
-            <Kafel tytul="Zakończone zakupem" wartosc={String(s.zakupy.liczba)} opis={s.rozmowy ? `${Math.round((s.zakupy.liczba / s.rozmowy) * 100)}% rozmów · ${zl(s.zakupy.kwota)}` : "—"} />
-            <Kafel tytul="Do sprawdzenia" wartosc={String(s.doSprawdzenia)} opis="oznaczone automatycznie" alarm={s.doSprawdzenia > 0} />
-            <Kafel tytul="Ocena klientów" wartosc={ocen ? `👍 ${Math.round((s.oceny.dobre / ocen) * 100)}%` : "—"} opis={`${ocen} ocen`} />
-          </div>
-
           <Ustawienia key={JSON.stringify(d.ustawienia)} u={d.ustawienia} onZapis={zapisz} />
 
-          {s.brakujace.length ? (
-            <div className="mb-5 rounded-xl border border-linia bg-white px-4 py-3">
-              <p className="mb-2 text-[14px] font-bold">Czego szukają, a nie mamy</p>
-              <div className="flex flex-wrap gap-1.5">
-                {s.brakujace.map((b) => (
-                  <span key={b.fraza} className="rounded-full bg-szary px-2.5 py-1 text-[12.5px]">
-                    {b.fraza} <strong>×{b.ile}</strong>
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          <div className="mb-3 flex flex-wrap gap-2">
-            {(
-              [
-                ["sprawdz", `Do sprawdzenia (${s.doSprawdzenia})`],
-                ["wszystkie", "Wszystkie"],
-                ["zakup", "Z zakupem"],
-                ["zle", "👎 Ocenione źle"],
-                ["brak", "Nie znalazł produktu"],
-                ["poza", "Nie na temat"],
-              ] as [Filtr, string][]
-            ).map(([k, t]) => (
-              <button
-                key={k}
-                onClick={() => setFiltr(k)}
-                className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold ${filtr === k ? "border-akcent bg-akcent-2 text-akcent" : "border-linia-2 bg-white text-ink"}`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-
           {d.lista.length === 0 ? (
-            <div className="rounded-xl border border-linia bg-white px-5 py-8 text-center text-[14px] text-ink-2">
-              {filtr === "sprawdz" ? "✓ Nic do sprawdzenia." : "Brak rozmów w tym okresie."}
-            </div>
+            <div className="rounded-xl border border-linia bg-white px-5 py-8 text-center text-[14px] text-ink-2">Brak rozmów z ostatnich 30 dni.</div>
           ) : (
             <div className="overflow-hidden rounded-xl border border-linia bg-white">
               {d.lista.map((p) => (
@@ -293,14 +190,9 @@ export default function AdminAsystent() {
                     <span className="block truncate text-[14px] font-semibold">„{p.pytanie}”</span>
                     <span className="block truncate text-[12.5px] text-ink-2">Doradca: {p.odpowiedz || "—"}</span>
                   </span>
-                  <span className="flex shrink-0 flex-wrap gap-1">
-                    {p.znaczniki.map((z) => (
-                      <span key={z} className={`rounded-md px-2 py-0.5 text-[11.5px] font-semibold ${KOLOR[z] ?? "bg-szary"}`}>
-                        {z === "zakup" && p.zakup ? `✓ Zakup ${zl(p.zakup)}` : (OPIS_ZNACZNIKA[z] ?? z)}
-                      </span>
-                    ))}
-                    {p.ocena === 1 ? <span className="text-[13px]">👍</span> : null}
-                    {p.sprawdzone ? <span className="text-[11.5px] text-ink-2">✓ sprawdzone</span> : null}
+                  <span className="flex shrink-0 flex-wrap items-center gap-1">
+                    {p.zakup !== null ? <span className="rounded-md bg-[#e6f3ec] px-2 py-0.5 text-[11.5px] font-semibold text-[#0f7a55]">✓ Zakup {zl(p.zakup)}</span> : null}
+                    {p.ocena === 1 ? <span className="text-[13px]">👍</span> : p.ocena === -1 ? <span className="text-[13px]">👎</span> : null}
                   </span>
                 </button>
               ))}
@@ -310,13 +202,7 @@ export default function AdminAsystent() {
         </>
       ) : null}
 
-      {otwarta ? (
-        <Rozmowa
-          id={otwarta}
-          onZamknij={() => setOtwarta(null)}
-          onSprawdzone={(id, ok) => setD((p) => (p ? { ...p, lista: p.lista.map((x) => (x.id === id ? { ...x, sprawdzone: ok, doSprawdzenia: ok ? false : x.doSprawdzenia } : x)) } : p))}
-        />
-      ) : null}
+      {otwarta ? <Rozmowa id={otwarta} onZamknij={() => setOtwarta(null)} /> : null}
     </div>
   );
 }

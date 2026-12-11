@@ -42,7 +42,7 @@ export async function GET(req: Request) {
   const rozmowy = (rozm.data ?? []) as WierszRozmowy[];
   const zamowienia = (zam.data ?? []) as ZamowienieAB[];
   const zakupy = zakupyPoRozmowach(zamowienia);
-  const lista = rozmowy.map((r) => podsumujRozmowe(r, zakupy)).filter((p) => pasuje(p, filtr)).slice(0, 200);
+  const lista = rozmowy.map((r) => podsumujRozmowe(r, zakupy)).filter((p) => pasuje(p, filtr)).slice(0, 1000);
   return Response.json(
     {
       ok: true,
