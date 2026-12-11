@@ -41,3 +41,26 @@ export function nizszeNaglowki(h: string | null | undefined): string | null {
   if (!h) return h ?? null;
   return h.replace(/<(\/?)h([1-6])(?=[\s>])/gi, (_, ukosnik: string, n: string) => `<${ukosnik}h${Math.min(Number(n) + 1, 6)}`);
 }
+
+// Zdjęcia z Allegro wklejone w opis: gdy w panelu cała galeria produktu została zastąpiona
+// własnymi zdjęciami (żadne nie pochodzi z Allegro), opis też ma pokazywać nowe zdjęcia.
+// Pierwsze stare zdjęcie w opisie zamieniamy na całą nową galerię, kolejne stare usuwamy.
+// Opis w bazie zostaje bez zmian, więc import z Allegro niczego tu nie psuje.
+const IMG_Z_ALLEGRO = /<img\b[^>]*\bsrc=["']https:\/\/a\.allegroimg\.com\/[^"']*["'][^>]*>/gi;
+
+export function zdjeciaOpisuZGalerii(
+  h: string | null | undefined,
+  galeria: (string | null | undefined)[] | null | undefined,
+  adres: (url: string) => string = (u) => u,
+): string | null {
+  if (!h) return h ?? null;
+  const wlasne = (galeria ?? []).filter((z): z is string => !!z && !!z.trim());
+  if (!wlasne.length || wlasne.some((z) => /allegroimg\.com/i.test(z))) return h;
+  const nowe = wlasne.map((z) => `<img src="${adres(z).replace(/&/g, "&amp;").replace(/"/g, "%22")}" alt="" loading="lazy" />`).join("\n");
+  let wstawiono = false;
+  return h.replace(IMG_Z_ALLEGRO, () => {
+    if (wstawiono) return "";
+    wstawiono = true;
+    return nowe;
+  });
+}
