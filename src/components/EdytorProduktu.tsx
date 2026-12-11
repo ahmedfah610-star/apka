@@ -59,6 +59,28 @@ export function EdytorProduktu({
   const [zakladka, setZakladka] = useState("*"); // "*" = wszystkie rozmiary naraz
   const [startZakladki, setStartZakladki] = useState(""); // treść, od której startuje edytor po przełączeniu
   const [wersja, setWersja] = useState(0); // przemontowanie edytora przy zmianie zakładki
+  // „Pobierz opis z Allegro”: po pobraniu wczytujemy produkt jeszcze raz (nowy opis w edytorze).
+  const [przeladuj, setPrzeladuj] = useState(0);
+  const [opisAllegro, setOpisAllegro] = useState<{ trwa: boolean; tekst: string; blad: boolean }>({ trwa: false, tekst: "", blad: false });
+  async function pobierzOpisAllegro() {
+    if (!confirm("Pobrać aktualny opis z Allegro?\n\nZastąpi opis w sklepie (główny i opisy rozmiarów), także poprawki opisu zrobione w panelu. Zdjęcia, stany i ceny zostaną bez zmian.")) return;
+    setOpisAllegro({ trwa: true, tekst: "Pobieram opis z Allegro…", blad: false });
+    try {
+      const res = await fetch("/api/admin/allegro-opis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: produkt.id }) });
+      const d = (await res.json().catch(() => ({}))) as { ok?: boolean; blad?: string; oferty?: number; rozmiary?: string[]; glowny?: boolean; bledy?: string[] };
+      if (!res.ok || !d.ok) return setOpisAllegro({ trwa: false, tekst: d.blad || "Nie udało się pobrać opisu.", blad: true });
+      const czesci = [d.glowny ? "opis główny" : "", d.rozmiary?.length ? `rozmiary ${d.rozmiary.join(", ")}` : ""].filter(Boolean).join(" + ");
+      setOpisAllegro({
+        trwa: false,
+        blad: false,
+        tekst: `✓ Pobrano z Allegro (${d.oferty} ${d.oferty === 1 ? "oferta" : "oferty"}): ${czesci}. Już widać w sklepie.${d.bledy?.length ? ` Nie udało się pobrać ${d.bledy.length} ofert.` : ""}`,
+      });
+      setZmianaOpisu(false); // pobrany opis jest już w bazie — zwykły „Zapisz” go nie zamraża jako poprawki
+      setPrzeladuj((n) => n + 1);
+    } catch {
+      setOpisAllegro({ trwa: false, tekst: "Błąd połączenia.", blad: true });
+    }
+  }
   useEffect(() => {
     if (nowy) return;
     let aktywny = true;
@@ -75,6 +97,7 @@ export function EdytorProduktu({
       setZakladka(start);
       setStartZakladki(start === "*" ? baza : mapa[start] ?? baza);
       if (!zmianaZdjec.current) setZdjeciaStan(galeria(p));
+      setWersja((w) => w + 1);
       setWczytany(true);
     };
     // Lista produktów nie zawiera opisów (są ciężkie) — dociągamy pełny produkt.
@@ -86,7 +109,7 @@ export function EdytorProduktu({
       aktywny = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nowy, produkt.id]);
+  }, [nowy, produkt.id, przeladuj]);
 
   // Lista produktów (wersja „lekka") ma zamiast adresów zdjęć puste miejsca — edytor bierze
   // galerię z pełnego produktu (dociąganego niżej), a zapis wysyła zdjęcia TYLKO, gdy admin
@@ -378,6 +401,24 @@ export function EdytorProduktu({
             <p className="mb-3 text-[13px] text-ink-2">
               Pisz jak w zwykłym edytorze. Zaznacz tekst i kliknij „B”, żeby go pogrubić, albo „Nagłówek”, żeby zrobić z linijki tytuł.
             </p>
+            {!nowy && produkt.id.startsWith("al-") ? (
+              <div className="mb-3 rounded-lg border border-linia-2 bg-szary/40 px-3 py-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={pobierzOpisAllegro}
+                    disabled={opisAllegro.trwa}
+                    className="rounded-lg border-[1.5px] border-ink bg-white px-3.5 py-2 text-[13.5px] font-bold text-ink hover:bg-ink hover:text-white disabled:opacity-60"
+                  >
+                    ↻ Pobierz opis z Allegro
+                  </button>
+                  <span className="text-[12.5px] text-ink-2">Zmieniłeś opis na Allegro? Pobierze go tutaj — zdjęcia, stany i ceny bez zmian.</span>
+                </div>
+                {opisAllegro.tekst ? (
+                  <p className={`mt-2 text-[13px] font-semibold ${opisAllegro.blad ? "text-cena" : "text-[oklch(45%_0.13_150)]"}`}>{opisAllegro.tekst}</p>
+                ) : null}
+              </div>
+            ) : null}
             {maRozmiary && rozmiary.length > 0 ? (
               <div className="mb-3">
                 <p className="mb-1.5 text-[13px] font-semibold text-ink">Który opis edytujesz?</p>
