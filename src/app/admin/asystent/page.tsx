@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { PodsumowanieRozmowy } from "@/lib/asystent/panel";
+import { czyTestowa, type PodsumowanieRozmowy } from "@/lib/asystent/panel";
 import type { UstawieniaDoradcy } from "@/lib/asystent/magazyn";
 
 type Dane = {
@@ -11,7 +11,7 @@ type Dane = {
   kluczApi: boolean;
   lista: PodsumowanieRozmowy[];
 };
-type Pelna = { id: string; utworzono: string; urzadzenie: string | null; strona: string | null; wiadomosci: { rola: string; tekst: string; karty?: string[] }[] };
+type Pelna = { id: string; utworzono: string; urzadzenie: string | null; strona: string | null; grupa: string | null; wiadomosci: { rola: string; tekst: string; karty?: string[] }[] };
 
 const zl = (n: number) => `${n.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} zł`;
 const kiedy = (iso: string) => {
@@ -21,6 +21,12 @@ const kiedy = (iso: string) => {
   if (d.toDateString() === new Date(Date.now() - 86400000).toDateString()) return `wczoraj ${godz}`;
   return `${d.toLocaleDateString("pl-PL", { day: "numeric", month: "short" })} ${godz}`;
 };
+
+const ZnakTestu = () => (
+  <span className="ml-1.5 rounded-md bg-[oklch(94%_0.05_300)] px-2 py-0.5 align-[2px] text-[11px] font-bold text-[oklch(42%_0.14_300)]" title="Pytania testowe zadane przez Claude podczas sprawdzania doradcy — nie klient">
+    🧪 TEST (Claude)
+  </span>
+);
 
 function Ustawienia({ u, onZapis }: { u: UstawieniaDoradcy; onZapis: (u: UstawieniaDoradcy) => Promise<string> }) {
   const [w, setW] = useState(u);
@@ -79,7 +85,10 @@ function Rozmowa({ id, onZamknij }: { id: string; onZamknij: () => void }) {
       <div className="flex h-full w-full max-w-[520px] flex-col bg-white shadow-2xl">
         <div className="flex items-center justify-between gap-3 border-b border-linia px-4 py-3">
           <div className="min-w-0">
-            <p className="text-[15px] font-bold">Rozmowa{r ? ` · ${kiedy(r.utworzono)}` : ""}</p>
+            <p className="text-[15px] font-bold">
+              Rozmowa{r ? ` · ${kiedy(r.utworzono)}` : ""}
+              {r && czyTestowa(r) ? <ZnakTestu /> : null}
+            </p>
             {r ? (
               <p className="truncate text-[12px] text-ink-2">
                 {r.urzadzenie} · {r.strona}
@@ -128,6 +137,7 @@ export default function AdminAsystent() {
   const [d, setD] = useState<Dane | null>(null);
   const [blad, setBlad] = useState("");
   const [otwarta, setOtwarta] = useState<string | null>(null);
+  const [bezTestow, setBezTestow] = useState(true);
 
   useEffect(() => {
     fetch("/api/admin/asystent?dni=30&filtr=wszystkie")
@@ -144,6 +154,11 @@ export default function AdminAsystent() {
     return "✓ Zapisane";
   }
 
+  const lista = d?.lista ?? [];
+  const testy = lista.filter((p) => p.test).length;
+  const klienci = lista.length - testy;
+  const widoczne = bezTestow ? lista.filter((p) => !p.test) : lista;
+
   return (
     <div>
       <div className="mb-4">
@@ -152,7 +167,7 @@ export default function AdminAsystent() {
           <p className="text-[14px] text-ink-2">
             {d.wylaczonyZmienna ? "● Wyłączony zmienną ASYSTENT_WYLACZONY" : d.ustawienia.wlaczony ? "● Włączony" : "○ Wyłączony"}
             {!d.kluczApi ? " · brak ANTHROPIC_API_KEY w Vercel!" : ""}
-            {d.tabela ? ` · ${d.lista.length} ${d.lista.length === 1 ? "rozmowa" : "rozmów"} z ostatnich 30 dni` : ""}
+            {d.tabela ? ` · ${klienci} ${klienci === 1 ? "rozmowa" : "rozmów"} klientów z ostatnich 30 dni` : ""}
           </p>
         ) : null}
       </div>
@@ -170,11 +185,17 @@ export default function AdminAsystent() {
         <>
           <Ustawienia key={JSON.stringify(d.ustawienia)} u={d.ustawienia} onZapis={zapisz} />
 
-          {d.lista.length === 0 ? (
-            <div className="rounded-xl border border-linia bg-white px-5 py-8 text-center text-[14px] text-ink-2">Brak rozmów z ostatnich 30 dni.</div>
+          {testy > 0 ? (
+            <label className="mb-3 flex w-fit items-center gap-2 text-[13.5px] text-ink-2">
+              <input type="checkbox" checked={bezTestow} onChange={(e) => setBezTestow(e.target.checked)} className="h-4 w-4" />
+              Ukryj rozmowy testowe ({testy})
+            </label>
+          ) : null}
+          {widoczne.length === 0 ? (
+            <div className="rounded-xl border border-linia bg-white px-5 py-8 text-center text-[14px] text-ink-2">{testy && bezTestow ? "Brak rozmów klientów z ostatnich 30 dni (są tylko testowe)." : "Brak rozmów z ostatnich 30 dni."}</div>
           ) : (
             <div className="overflow-hidden rounded-xl border border-linia bg-white">
-              {d.lista.map((p) => (
+              {widoczne.map((p) => (
                 <button
                   key={p.id}
                   type="button"
@@ -191,6 +212,7 @@ export default function AdminAsystent() {
                     <span className="block truncate text-[12.5px] text-ink-2">Doradca: {p.odpowiedz || "—"}</span>
                   </span>
                   <span className="flex shrink-0 flex-wrap items-center gap-1">
+                    {p.test ? <ZnakTestu /> : null}
                     {p.zakup !== null ? <span className="rounded-md bg-[#e6f3ec] px-2 py-0.5 text-[11.5px] font-semibold text-[#0f7a55]">✓ Zakup {zl(p.zakup)}</span> : null}
                     {p.ocena === 1 ? <span className="text-[13px]">👍</span> : p.ocena === -1 ? <span className="text-[13px]">👎</span> : null}
                   </span>

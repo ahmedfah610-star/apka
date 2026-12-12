@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Produkt } from "@/data/produkty";
 import { liczbaPytan, maskuj, obceKwoty, oczyscHistorie, znaczniki, ODPOWIEDZ_POZA_TEMATEM, LIMITY } from "@/lib/asystent/bezpieczenstwo";
 import { pokazProdukty, szczegolyProduktu, szukajProduktow, wykonaj, rozmiaryNaStanie } from "@/lib/asystent/narzedzia";
-import { podsumujRozmowe, statystyki, zakupyPoRozmowach, pasuje, type WierszRozmowy } from "@/lib/asystent/panel";
+import { czyTestowa, podsumujRozmowe, statystyki, zakupyPoRozmowach, pasuje, type WierszRozmowy } from "@/lib/asystent/panel";
 import { poprawUstawienia, UUID } from "@/lib/asystent/magazyn";
 import { wiedzaBiezaca, ZASADY } from "@/lib/asystent/wiedza";
 import { DOMYSLNA_DOSTAWA } from "@/lib/dostawa";
@@ -192,5 +192,14 @@ describe("doradca AI — panel", () => {
     expect(pasuje(a, "sprawdz")).toBe(false);
     const b = podsumujRozmowe(r({ id: "b", znaczniki: ["zla-ocena"], sprawdzone: true }), z);
     expect(b.doSprawdzenia).toBe(false);
+  });
+});
+
+describe("doradca AI — rozmowy testowe", () => {
+  it("test: grupa wymuszona albo znane pytanie z przeglądarki; klient — nie", () => {
+    expect(czyTestowa({ grupa: "wymuszona", wiadomosci: [{ rola: "klient", tekst: "body 62" }] })).toBe(true);
+    expect(czyTestowa({ grupa: "z", wiadomosci: [{ rola: "klient", tekst: "body kocham babcię 68 czerwone" }] })).toBe(true);
+    expect(czyTestowa({ grupa: "z", wiadomosci: [{ rola: "klient", tekst: "body kocham babcię 68" }] })).toBe(false);
+    expect(czyTestowa({ grupa: null, wiadomosci: null })).toBe(false);
   });
 });

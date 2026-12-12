@@ -39,7 +39,19 @@ export type PodsumowanieRozmowy = {
   sprawdzone: boolean;
   doSprawdzenia: boolean;
   zakup: number | null; // kwota zamówienia złożonego po tej rozmowie
+  test: boolean; // rozmowa testowa (Claude / ?doradca=1), nie od klienta
 };
+
+// Testy doradcy: skrypty i ?doradca=1 wysyłają grupę „wymuszona” (klienci zawsze mają „z”).
+// Dwie rozmowy testowe ze zwykłej przeglądarki (grupa „z”) — rozpoznawane po pierwszym pytaniu.
+const PYTANIA_TESTOWE = ["body kocham babcię 68 czerwone", "Chcę zapytać sprzedawcę o termin wysyłki mojego zamówienia"];
+
+/** Czy rozmowa to test, a nie klient. */
+export function czyTestowa(r: Pick<WierszRozmowy, "grupa" | "wiadomosci">): boolean {
+  if (r.grupa === "wymuszona") return true;
+  const pierwsze = (r.wiadomosci ?? []).find((x) => x.rola === "klient")?.tekst.trim() ?? "";
+  return PYTANIA_TESTOWE.includes(pierwsze);
+}
 
 const krotko = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 
@@ -61,6 +73,7 @@ export function podsumujRozmowe(r: WierszRozmowy, zakupy: Map<string, number>): 
     sprawdzone: !!r.sprawdzone,
     doSprawdzenia: !r.sprawdzone && zn.some((z) => DO_SPRAWDZENIA.includes(z)),
     zakup,
+    test: czyTestowa(r),
   };
 }
 
