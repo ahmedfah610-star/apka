@@ -46,8 +46,9 @@ export const ZNALEZIONE_PRZY_PRZEGLADZIE = [
   "al-m-124k8hq", "al-m-1b8euqk", "al-m-1kspjfv", "al-m-o5kxvp", "al-m-6o6mrw", "al-m-6tf76m", "al-m-1rp7h6q",
   // Komplety dresowe
   "al-m-1ldhi5t", "al-m-k0elya", "al-m-8yn3zx",
-  // Męskie: bluza baseball czarna + granatowa, swetry dwóch kolorów
-  "al-m-1akgkv", "al-m-i49ju7", "al-m-l4uv8p",
+  // Męskie: bluza baseball czarna + granatowa, sweter „granatowy” ze zdjęciami szarego
+  // (al-m-i49ju7 naprawiony 12.12: wszystkie oferty to morski sweter, czarne zdjęcia były nieaktualne)
+  "al-m-1akgkv", "al-m-l4uv8p",
 ];
 
 /** Rozdzielane automatycznie według danych z Allegro (kolor i zdjęcia każdej oferty) + świeże opisy. */
