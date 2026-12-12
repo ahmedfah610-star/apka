@@ -160,10 +160,13 @@ export async function synchronizujStany(opcje: { zrodlo?: string; budzetMs?: num
     const poKluczu = new Map<string, any[]>();
     const poNazwie = new Map<string, any[]>();
     if (doSprawdzenia.length) {
-      const produkty = await strony<any>((od, doo) =>
-        sb.from("produkty").select("id, nazwa, kolor, cena, opis, rozmiary").like("id", "al-%").order("id").range(od, doo),
-      );
-      const dodaj = (m: Map<string, any[]>, k: string, p: any) => m.set(k, [...(m.get(k) ?? []), p]);
+      // Dubel scalony w panelu (Duble) prowadzi do produktu, który został.
+      const produkty = (
+        await strony<any>((od, doo) =>
+          sb.from("produkty").select("id, nazwa, kolor, cena, opis, rozmiary, scalony:poprawki->>scalonyDo").like("id", "al-%").order("id").range(od, doo),
+        )
+      ).map((p) => (p.scalony ? { ...p, id: p.scalony } : p));
+      const dodaj = (m: Map<string, any[]>, k: string, p: any) => (m.get(k) ?? []).some((x) => x.id === p.id) || m.set(k, [...(m.get(k) ?? []), p]);
       for (const p of produkty) {
         const k = kluczScalania(p);
         dodaj(poKluczu, k, p);

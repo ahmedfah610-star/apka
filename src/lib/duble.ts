@@ -1,0 +1,205 @@
+import { nazwaBezRozmiarow, szczegoly } from "@/lib/allegroImport";
+import { ladnaNazwa } from "@/lib/nazwa";
+import { porownajRozmiary } from "@/lib/rozmiary";
+import { odcisk, roznica } from "@/lib/odciskZdjecia";
+import { plikZdjecia } from "@/lib/watpliwe";
+import { dodajRozdzielone } from "@/lib/rozdzieloneProdukty";
+import { opisBledu } from "@/lib/bledyAllegro";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+// Duble: ta sama rzecz pokazana w sklepie jako kilka produktów (ten sam kolor i to samo zdjęcie
+// główne — ten sam plik albo ten sam obraz wgrany ponownie). Najczęściej ta sama rzecz wystawiona
+// na Allegro drugi raz w innej cenie albo stara oferta obok nowej. Panel → Duble: sprawdzenie ofert
+// na Allegro (aktywna? ile sztuk? cena?) i scalenie w jeden produkt jednym kliknięciem.
+
+export type ProduktDubla = {
+  id: string;
+  nazwa: string;
+  kolor: string | null;
+  cena: number;
+  rozmiary: string[];
+  zdjecie: string | null;
+  zdjecia: string[];
+  stan: number;
+};
+
+/** Do jakiej różnicy odcisku uznajemy dwa zdjęcia główne za to samo zdjęcie (ostrożniej niż przy ofertach). */
+export const PROG_DUBLA = 4;
+
+const normKolor = (k: string | null | undefined) => (k ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+const normNazwa = (n: string) => ladnaNazwa(nazwaBezRozmiarow(n || "")).toLowerCase().replace(/\s+/g, " ").trim();
+const glowne = (p: ProduktDubla) => p.zdjecia[0] ?? p.zdjecie ?? null;
+
+/**
+ * Grupy dubli (czysta logika — odciski podaje wywołujący).
+ * Łączymy dwa produkty, gdy mają ten sam kolor i: ten sam plik zdjęcia głównego, albo tę samą
+ * nazwę i prawie identyczny odcisk zdjęcia głównego.
+ */
+export function grupujDuble(produkty: ProduktDubla[], odciski: Map<string, string | null>, pominiete: Set<string> = new Set()): ProduktDubla[][] {
+  const lista = produkty.filter((p) => !pominiete.has(p.id) && glowne(p));
+  const rodzic = new Map(lista.map((p) => [p.id, p.id]));
+  const korzen = (x: string): string => {
+    while (rodzic.get(x) !== x) {
+      rodzic.set(x, rodzic.get(rodzic.get(x)!)!);
+      x = rodzic.get(x)!;
+    }
+    return x;
+  };
+  const polacz = (a: string, b: string) => rodzic.set(korzen(b), korzen(a));
+  const poPliku = new Map<string, string>();
+  const poNazwie = new Map<string, ProduktDubla[]>();
+  for (const p of lista) {
+    const kol = normKolor(p.kolor);
+    const kp = `${kol}|${plikZdjecia(glowne(p)!)}`;
+    if (poPliku.has(kp)) polacz(poPliku.get(kp)!, p.id);
+    else poPliku.set(kp, p.id);
+    const kn = `${kol}|${normNazwa(p.nazwa)}`;
+    poNazwie.set(kn, [...(poNazwie.get(kn) ?? []), p]);
+  }
+  for (const grupa of poNazwie.values())
+    for (let i = 0; i < grupa.length; i++)
+      for (let j = i + 1; j < grupa.length; j++) {
+        const a = odciski.get(glowne(grupa[i])!);
+        const b = odciski.get(glowne(grupa[j])!);
+        if (a && b && roznica(a, b) <= PROG_DUBLA) polacz(grupa[i].id, grupa[j].id);
+      }
+  const grupy = new Map<string, ProduktDubla[]>();
+  for (const p of lista) grupy.set(korzen(p.id), [...(grupy.get(korzen(p.id)) ?? []), p]);
+  // Najpierw produkt z największym stanem (domyślnie zostaje), grupy z największą liczbą dubli na górze.
+  return [...grupy.values()]
+    .filter((g) => g.length > 1)
+    .map((g) => [...g].sort((a, b) => b.stan - a.stan || b.rozmiary.length - a.rozmiary.length))
+    .sort((a, b) => b.length - a.length);
+}
+
+export const KLUCZ_NIE_DUBLE = "duble_ok";
+
+/** Wszystkie widoczne produkty z Allegro + grupy dubli. Odciski liczymy tylko dla produktów o tej samej nazwie i kolorze. */
+export async function znajdzDuble(sb: any): Promise<ProduktDubla[][]> {
+  const wiersze: any[] = [];
+  for (let od = 0; od < 20000; od += 1000) {
+    const { data, error } = await sb
+      .from("produkty")
+      .select("id, nazwa, kolor, cena, rozmiary, zdjecie, zdjecia, stan, poprawki")
+      .like("id", "al-%")
+      .eq("ukryty", false)
+      .order("id")
+      .range(od, od + 999);
+    if (error) throw new Error(error.message);
+    wiersze.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  const produkty: ProduktDubla[] = wiersze.map((r) => ({
+    id: String(r.id),
+    nazwa: String(r.poprawki?.nazwa ?? r.nazwa ?? ""),
+    kolor: (r.poprawki?.kolor ?? r.kolor ?? null) as string | null,
+    cena: Number(r.cena) || 0,
+    rozmiary: ((r.rozmiary ?? []) as unknown[]).map(String),
+    zdjecie: r.zdjecie ?? null,
+    zdjecia: ((r.zdjecia ?? []) as string[]).filter(Boolean),
+    stan: Number(r.stan) || 0,
+  }));
+  const { data: ok } = await sb.from("ustawienia").select("wartosc").eq("klucz", KLUCZ_NIE_DUBLE).maybeSingle();
+  const nieDuble = new Set<string>(((ok?.wartosc as { ids?: string[] } | null)?.ids ?? []).map(String));
+
+  // Odciski tylko tam, gdzie nazwa i kolor się powtarzają (kilkadziesiąt miniatur, nie cały katalog).
+  const licz = new Map<string, number>();
+  for (const p of produkty) licz.set(`${normKolor(p.kolor)}|${normNazwa(p.nazwa)}`, (licz.get(`${normKolor(p.kolor)}|${normNazwa(p.nazwa)}`) ?? 0) + 1);
+  const doOdcisku = [...new Set(produkty.filter((p) => (licz.get(`${normKolor(p.kolor)}|${normNazwa(p.nazwa)}`) ?? 0) > 1).map(glowne).filter((z): z is string => !!z))];
+  const odciski = new Map<string, string | null>();
+  for (let i = 0; i < doOdcisku.length; i += 12) {
+    const czesc = doOdcisku.slice(i, i + 12);
+    const wyn = await Promise.all(czesc.map(odcisk));
+    czesc.forEach((u, k) => odciski.set(u, wyn[k]));
+  }
+  // Grupa oznaczona „to nie duble” (wszystkie jej produkty) — pomijamy.
+  return grupujDuble(produkty, odciski).filter((g) => !g.every((p) => nieDuble.has(p.id)));
+}
+
+export type OfertaNaAllegro = { oferta: string; rozmiar: string | null; status: string; sztuk: number | null; cena: number | null; blad?: string };
+
+/** Stan powiązanych ofert na Allegro dla produktów z grupy (aktywna? ile sztuk? za ile?). */
+export async function ofertyNaAllegro(sb: any, ids: string[]): Promise<Record<string, OfertaNaAllegro[]>> {
+  const { data, error } = await sb.from("allegro_oferty").select("oferta_id, produkt_id, rozmiar").in("produkt_id", ids.slice(0, 10)).limit(200);
+  if (error) throw new Error(error.message);
+  const wynik: Record<string, OfertaNaAllegro[]> = Object.fromEntries(ids.map((id) => [id, []]));
+  const wiersze = (data ?? []) as { oferta_id: string; produkt_id: string; rozmiar: string | null }[];
+  for (let i = 0; i < wiersze.length; i += 6) {
+    await Promise.all(
+      wiersze.slice(i, i + 6).map(async (w) => {
+        try {
+          const det = await szczegoly(w.oferta_id);
+          wynik[w.produkt_id].push({
+            oferta: w.oferta_id,
+            rozmiar: w.rozmiar,
+            status: String(det?.publication?.status ?? "?"),
+            sztuk: det?.stock?.available != null ? Number(det.stock.available) : null,
+            cena: det?.sellingMode?.price?.amount != null ? Number(det.sellingMode.price.amount) : null,
+          });
+        } catch (e) {
+          wynik[w.produkt_id].push({ oferta: w.oferta_id, rozmiar: w.rozmiar, status: "błąd", sztuk: null, cena: null, blad: e instanceof Error ? opisBledu(e.message) : "błąd" });
+        }
+      }),
+    );
+  }
+  for (const id of ids) wynik[id]?.sort((a, b) => porownajRozmiary(a.rozmiar ?? "", b.rozmiar ?? ""));
+  return wynik;
+}
+
+/** Nowe pola produktu głównego po scaleniu (czysta funkcja — testowalna). Stan rozmiaru: większy (jak synchronizacja przy kilku ofertach). */
+export function polaczProdukty(glowny: any, inne: any[]): Record<string, unknown> {
+  const sr: Record<string, number> = { ...(glowny.stan_rozmiary ?? {}) };
+  const rozmiary = new Set<string>(((glowny.rozmiary ?? []) as unknown[]).map(String));
+  const opisy: Record<string, string> = { ...(glowny.opis_rozmiary ?? {}) };
+  let stanBez = Number(glowny.stan) || 0;
+  for (const p of inne) {
+    for (const r of ((p.rozmiary ?? []) as unknown[]).map(String)) {
+      rozmiary.add(r);
+      sr[r] = Math.max(Number(sr[r]) || 0, Number(p.stan_rozmiary?.[r]) || 0);
+      if (!opisy[r] && p.opis_rozmiary?.[r]) opisy[r] = p.opis_rozmiary[r];
+    }
+    stanBez = Math.max(stanBez, Number(p.stan) || 0);
+  }
+  const lista = [...rozmiary].sort(porownajRozmiary);
+  const maRozmiary = lista.length > 0;
+  return {
+    rozmiary: lista,
+    stan_rozmiary: maRozmiary ? Object.fromEntries(lista.map((r) => [r, Number(sr[r]) || 0])) : glowny.stan_rozmiary ?? null,
+    stan: maRozmiary ? lista.reduce((s, r) => s + (Number(sr[r]) || 0), 0) : stanBez,
+    opis_rozmiary: Object.keys(opisy).length ? opisy : null,
+  };
+}
+
+/** Scala duble w produkt główny: rozmiary i stany razem, oferty Allegro przepięte, duble ukryte
+ *  (adres dubla przekierowuje na główny). Trwałe: import i synchronizacja tego nie cofną. */
+export async function scalDuble(sb: any, glownyId: string, inneIds: string[]): Promise<{ ok: boolean; blad?: string }> {
+  const inneId = [...new Set(inneIds)].filter((x) => x && x !== glownyId).slice(0, 10);
+  if (!inneId.length) return { ok: false, blad: "Wybierz produkty do scalenia." };
+  const { data: wiersze, error } = await sb.from("produkty").select("*").in("id", [glownyId, ...inneId]);
+  if (error) return { ok: false, blad: error.message };
+  const glowny = (wiersze ?? []).find((w: any) => w.id === glownyId);
+  const inne = (wiersze ?? []).filter((w: any) => inneId.includes(w.id));
+  if (!glowny || inne.length !== inneId.length) return { ok: false, blad: "Nie ma któregoś z produktów." };
+
+  const { error: e1 } = await sb.from("produkty").update(polaczProdukty(glowny, inne)).eq("id", glownyId);
+  if (e1) return { ok: false, blad: e1.message };
+  const { error: e2 } = await sb.from("allegro_oferty").update({ produkt_id: glownyId }).in("produkt_id", inneId);
+  if (e2) return { ok: false, blad: e2.message };
+  for (const p of inne) {
+    const pop = p.poprawki && typeof p.poprawki === "object" ? { ...p.poprawki } : {};
+    pop.scalonyDo = glownyId;
+    const { error: e3 } = await sb.from("produkty").update({ ukryty: true, stan: 0, stan_rozmiary: null, poprawki: pop }).eq("id", p.id);
+    if (e3) return { ok: false, blad: e3.message };
+  }
+  await dodajRozdzielone(sb, [glownyId, ...inneId]); // scalanie przy imporcie ich nie przebuduje
+  return { ok: true };
+}
+
+/** „To nie duble” — grupa znika z listy na stałe. */
+export async function oznaczNieDuble(sb: any, ids: string[]): Promise<void> {
+  const { data } = await sb.from("ustawienia").select("wartosc").eq("klucz", KLUCZ_NIE_DUBLE).maybeSingle();
+  const wszystkie = new Set<string>(((data?.wartosc as { ids?: string[] } | null)?.ids ?? []).map(String));
+  for (const id of ids) wszystkie.add(id);
+  await sb.from("ustawienia").upsert({ klucz: KLUCZ_NIE_DUBLE, wartosc: { ids: [...wszystkie] }, zaktualizowano: new Date().toISOString() });
+}

@@ -89,6 +89,7 @@ function zRzedu(r: any): Produkt {
     stan: r.stan ?? undefined,
     stanRozmiary: r.stan_rozmiary ?? null,
     ukryty: !!r.ukryty,
+    ...(r.ukryty && typeof r.poprawki?.scalonyDo === "string" ? { scalonyDo: r.poprawki.scalonyDo as string } : {}),
     hue: r.hue ?? 30,
   };
 }

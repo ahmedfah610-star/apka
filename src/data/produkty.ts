@@ -33,6 +33,7 @@ export interface Produkt {
   stanRozmiary?: Record<string, number> | null;
   /** Oferta wyłączona (niewidoczna w sklepie). */
   ukryty?: boolean;
+  scalonyDo?: string; // dubel scalony w panelu (Duble) — adres przekierowuje na ten produkt
   hue: number;
   rodzina?: string; // klucz rodziny wariantów koloru (liczony dla całego katalogu, patrz lib/warianty)
   model?: string; // ręcznie/AI zweryfikowany model (poprawki) — ten sam model = ta sama rodzina kolorów

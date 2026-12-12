@@ -1,6 +1,6 @@
 import { urlProduktu } from "@/lib/adresProduktu";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { WidokProduktu } from "@/components/WidokProduktu";
 import { KATEGORIE_LABEL, opisProduktu, type Produkt } from "@/data/produkty";
 import { katalogWidoczny, produktyPelneDb, znajdzProduktDb } from "@/lib/produktyDb";
@@ -129,6 +129,11 @@ export default async function StronaProduktu({ params }: { params: { id: string 
   const [p, wszystkie] = await Promise.all([znajdzProduktDb(params.id), katalogWidoczny()]);
 
   if (!p) notFound(); // prawidłowy status 404 (bez soft-404) + nasza strona 404
+  // Dubel scalony w panelu → stały adres prowadzi do produktu, do którego go scalono.
+  if (p.scalonyDo) {
+    const cel = await znajdzProduktDb(p.scalonyDo);
+    if (cel && !cel.ukryty) permanentRedirect(urlProduktu(cel));
+  }
 
   // Inne kolory tego modelu — pełne (z opisem), żeby opis zmieniał się razem z wybranym kolorem.
   const klucz = kluczWariantu({ ...p, rodzina: wszystkie.find((x) => x.id === p.id)?.rodzina ?? p.rodzina });

@@ -65,10 +65,13 @@ export async function pobierzPorcje(
   const wolnoDokladac = (pid: string) => !!opcje.dokladajRozmiary || noweTeraz.has(pid);
 
   // Indeks produktów sklepu do dopasowania (ten sam klucz co przy imporcie/synchronizacji).
-  const produkty = await strony<any>((od, doo) => sb.from("produkty").select("id, nazwa, kolor, cena, opis, rozmiary").like("id", "al-%").order("id").range(od, doo));
+  // Dubel scalony w panelu (Duble) prowadzi do produktu, który został — oferta trafia tam, nie do ukrytego dubla.
+  const produkty = (
+    await strony<any>((od, doo) => sb.from("produkty").select("id, nazwa, kolor, cena, opis, rozmiary, scalony:poprawki->>scalonyDo").like("id", "al-%").order("id").range(od, doo))
+  ).map((p) => (p.scalony ? { ...p, id: p.scalony } : p));
   const poKluczu = new Map<string, any[]>();
   const poNazwie = new Map<string, any[]>();
-  const dodaj = (m: Map<string, any[]>, k: string, p: any) => m.set(k, [...(m.get(k) ?? []), p]);
+  const dodaj = (m: Map<string, any[]>, k: string, p: any) => (m.get(k) ?? []).some((x) => x.id === p.id) || m.set(k, [...(m.get(k) ?? []), p]);
   for (const p of produkty) {
     const k = kluczScalania(p);
     dodaj(poKluczu, k, p);

@@ -1,0 +1,49 @@
+import { czyAdmin, odmowa } from "@/lib/adminAuth";
+import { sbService } from "@/lib/supabase";
+import { allegroSkonfigurowany, czyPolaczony } from "@/lib/allegro";
+import { ofertyNaAllegro, oznaczNieDuble, scalDuble, znajdzDuble } from "@/lib/duble";
+import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+// Panel → Duble: ta sama rzecz jako kilka produktów w sklepie. Lista grup, sprawdzenie ofert
+// na Allegro, scalenie w jeden produkt albo „to nie duble”.
+export async function GET() {
+  if (!czyAdmin()) return odmowa();
+  const sb = sbService();
+  if (!sb) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 503 });
+  try {
+    return Response.json({ ok: true, grupy: await znajdzDuble(sb) }, { headers: { "Cache-Control": "no-store" } });
+  } catch (e) {
+    return Response.json({ ok: false, blad: e instanceof Error ? e.message : "Błąd" }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  if (!czyAdmin()) return odmowa();
+  const sb = sbService();
+  if (!sb) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 503 });
+  const b = (await req.json().catch(() => ({}))) as { akcja?: string; ids?: unknown; glowny?: unknown; inne?: unknown };
+  const lista = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.length <= 80).slice(0, 10) : []);
+  try {
+    if (b.akcja === "sprawdz") {
+      if (!allegroSkonfigurowany() || !(await czyPolaczony())) return Response.json({ ok: false, blad: "Sklep nie jest połączony z Allegro." }, { status: 409 });
+      return Response.json({ ok: true, oferty: await ofertyNaAllegro(sb, lista(b.ids)) });
+    }
+    if (b.akcja === "scal") {
+      const glowny = typeof b.glowny === "string" ? b.glowny.slice(0, 80) : "";
+      const inne = lista(b.inne);
+      const r = await scalDuble(sb, glowny, inne);
+      if (r.ok) odswiezPoZmianieStanu([glowny, ...inne]);
+      return Response.json(r, { status: r.ok ? 200 : 400 });
+    }
+    if (b.akcja === "nie-duble") {
+      await oznaczNieDuble(sb, lista(b.ids));
+      return Response.json({ ok: true });
+    }
+    return Response.json({ ok: false, blad: "Nieznana akcja." }, { status: 400 });
+  } catch (e) {
+    return Response.json({ ok: false, blad: e instanceof Error ? e.message : "Błąd" }, { status: 500 });
+  }
+}
