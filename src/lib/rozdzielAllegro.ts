@@ -6,6 +6,7 @@ import { plikZdjecia, zdjeciaZOpisu } from "@/lib/watpliwe";
 import { dodajRozdzielone } from "@/lib/rozdzieloneProdukty";
 import { pobierzOpisZAllegro } from "@/lib/allegroOpis";
 import { opisBledu } from "@/lib/bledyAllegro";
+import { linkiProduktow, type LinkProduktu } from "@/lib/linkiProduktow";
 import type { Kategoria } from "@/data/produkty";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -152,7 +153,7 @@ export async function propozycjaPodzialu(sb: any, produktId: string, osobno = fa
   return { ok: true, produkt: produktId, nazwa: p.nazwa, glowna, grupy, oferty, bezOferty, pominiete };
 }
 
-export type WynikPodzialu = { ok: boolean; blad?: string; produkty?: string[]; opisy?: string[] };
+export type WynikPodzialu = { ok: boolean; blad?: string; produkty?: string[]; opisy?: string[]; linki?: LinkProduktu[] };
 
 /** Wykonuje podział (świeże dane z Allegro, nie z przeglądarki) i wgrywa aktualne opisy. */
 export async function wykonajPodzial(sb: any, produktId: string, osobno = false): Promise<WynikPodzialu> {
@@ -239,5 +240,5 @@ export async function wykonajPodzial(sb: any, produktId: string, osobno = false)
     const r = await pobierzOpisZAllegro(sb, id);
     opisy.push(r.ok ? `${id}: opis z Allegro pobrany (${r.rozmiary.length ? `rozm. ${r.rozmiary.join(", ")}` : "główny"})` : `${id}: opis — ${r.blad}`);
   }
-  return { ok: true, produkty, opisy };
+  return { ok: true, produkty, opisy, linki: await linkiProduktow(sb, produkty).catch(() => []) };
 }

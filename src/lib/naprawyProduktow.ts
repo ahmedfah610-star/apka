@@ -2,6 +2,7 @@ import { odlaczRozmiary, type Odlaczenie, type WynikOdlaczenia } from "@/lib/roz
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { wykonajPodzial } from "@/lib/rozdzielAllegro";
 import { rozdzieloneId } from "@/lib/rozdzieloneProdukty";
+import { linkiProduktow, type LinkProduktu } from "@/lib/linkiProduktow";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -57,7 +58,7 @@ export const PODZIAL_WEDLUG_ALLEGRO = [
   "al-m-gf07k6", // spodnie dresowe „london”: 86 niebiesko-czerwone, 92 szaro-niebieskie (+ kolaż w galerii)
 ];
 
-export async function wykonajNaprawy(sb: any): Promise<WynikOdlaczenia[]> {
+export async function wykonajNaprawy(sb: any): Promise<(WynikOdlaczenia & { linki?: LinkProduktu[] })[]> {
   const wyniki: WynikOdlaczenia[] = [];
   for (const n of NAPRAWY) wyniki.push(await odlaczRozmiary(sb, n));
   const zrobione = await rozdzieloneId(sb);
@@ -70,5 +71,8 @@ export async function wykonajNaprawy(sb: any): Promise<WynikOdlaczenia[]> {
     wyniki.push({ ok: r.ok, produkt: id, nowyId: r.produkty?.slice(1).join(", "), blad: r.blad });
   }
   if (wyniki.some((w) => w.ok && !w.juzZrobione)) odswiezPoZmianieStanu();
-  return wyniki;
+  // Linki do wszystkich produktów z napraw (źródłowe i nowe) — panel pokazuje je pod przyciskiem.
+  const ids = wyniki.flatMap((w) => [w.produkt, ...(w.nowyId ? w.nowyId.split(", ") : [])]);
+  const linki = await linkiProduktow(sb, ids).catch(() => []);
+  return wyniki.map((w) => ({ ...w, linki: linki.filter((l) => l.id === w.produkt || (w.nowyId ?? "").split(", ").includes(l.id)) }));
 }

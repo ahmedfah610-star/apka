@@ -76,7 +76,7 @@ describe("duble", () => {
         return q;
       },
     };
-    expect(await scalDuble(sb, "A", ["B"])).toEqual({ ok: true });
+    expect(await scalDuble(sb, "A", ["B"])).toMatchObject({ ok: true });
     const [a, b] = baza.produkty;
     expect(a).toMatchObject({ rozmiary: ["86", "98"], stan: 3 });
     expect(b).toMatchObject({ ukryty: true, stan: 0, poprawki: { nazwa: "x", scalonyDo: "A" } });

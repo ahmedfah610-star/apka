@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { LinkiProduktow, type Link } from "@/components/LinkiProduktow";
 
 type Prod = { id: string; nazwa: string; kolor: string | null; cena: number; rozmiary: string[]; zdjecie: string | null; zdjecia: string[]; stan: number };
 type Oferta = { oferta: string; rozmiar: string | null; status: string; sztuk: number | null; cena: number | null; blad?: string };
@@ -8,7 +9,7 @@ type Oferta = { oferta: string; rozmiar: string | null; status: string; sztuk: n
 const mini = (u: string | null | undefined) => (u ? u.replace(/(https:\/\/a\.allegroimg\.com\/)(original|s\d+)\//, "$1s180/") : "");
 const SPODNIE = /spodni|legging|dres|jogger|ogrodniczk|półśpioch|szorty|spodenk/i;
 
-async function wyslij(body: Record<string, unknown>): Promise<{ ok?: boolean; blad?: string; oferty?: Record<string, Oferta[]> }> {
+async function wyslij(body: Record<string, unknown>): Promise<{ ok?: boolean; blad?: string; oferty?: Record<string, Oferta[]>; linki?: Link[] }> {
   try {
     const r = await fetch("/api/admin/duble", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     return (await r.json().catch(() => ({}))) as { ok?: boolean; blad?: string };
@@ -28,6 +29,7 @@ function Grupa({ g, onGotowe }: { g: Prod[]; onGotowe: () => void }) {
   const [oferty, setOferty] = useState<Record<string, Oferta[]> | null>(null);
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState("");
+  const [scalony, setScalony] = useState<Link[] | null>(null);
   const ceny = new Set(g.map((p) => p.cena)).size > 1;
   const gl = g.find((p) => p.id === glowny)!;
 
@@ -40,8 +42,21 @@ function Grupa({ g, onGotowe }: { g: Prod[]; onGotowe: () => void }) {
     if (d.oferty) {
       setOferty(d.oferty);
       setInfo("");
+    } else if (d.linki?.length) {
+      setScalony(d.linki);
+      setInfo("");
     } else onGotowe();
   }
+  if (scalony)
+    return (
+      <div className="rounded-xl border border-linia bg-white p-4">
+        <p className="mb-2 text-[13.5px] font-bold text-[oklch(45%_0.13_150)]">✓ Scalono {g.length} produkty w jeden:</p>
+        <LinkiProduktow linki={scalony} />
+        <button type="button" onClick={onGotowe} className="mt-2 rounded-lg bg-ink px-3 py-1.5 text-[13px] font-bold text-white">
+          Gotowe
+        </button>
+      </div>
+    );
   return (
     <div className="rounded-xl border border-linia bg-white p-4">
       <p className="mb-2 text-[13px] text-ink-2">

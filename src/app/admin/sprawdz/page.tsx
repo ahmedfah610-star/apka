@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LinkiProduktow, type Link } from "@/components/LinkiProduktow";
 
 type Prod = { id: string; nazwa: string; kolor: string | null; cena: number; rozmiary: string[]; zdjecie: string | null; ukryty?: boolean };
 type Oferta = { oferta: string; nazwa: string; rozmiar: string | null; cena: number | null; zdjecia: string[]; kandydaci: Prod[]; powod: string; czas: string };
@@ -8,7 +9,7 @@ type Pomieszany = Prod & { zdjecia: string[]; grupy: { rozmiary: string[]; zdjec
 
 const mini = (u: string | null | undefined) => (u ? u.replace(/(https:\/\/a\.allegroimg\.com\/)(original|s\d+)\//, "$1s180/") : "");
 
-async function wyslij(body: Record<string, unknown>): Promise<{ ok?: boolean; blad?: string; produkt?: string; nowyId?: string; produkty?: string[]; opisy?: string[] }> {
+async function wyslij(body: Record<string, unknown>): Promise<{ ok?: boolean; blad?: string; produkt?: string; nowyId?: string; produkty?: string[]; opisy?: string[]; linki?: Link[] }> {
   try {
     const r = await fetch("/api/admin/sprawdz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     return (await r.json().catch(() => ({}))) as { ok?: boolean; blad?: string };
@@ -91,7 +92,7 @@ type Podglad = {
 
 function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => void }) {
   const [podglad, setPodglad] = useState<Podglad | null>(null);
-  const [wynik, setWynik] = useState<{ produkty: string[]; opisy: string[] } | null>(null);
+  const [wynik, setWynik] = useState<{ produkty: string[]; opisy: string[]; linki: Link[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState("");
 
@@ -101,24 +102,21 @@ function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => voi
     const d = await wyslij(body);
     setBusy(false);
     // Po imporcie z Allegro — wynik (linki do produktów i które opisy się pobrały), potem „Gotowe”.
-    if (d.ok && d.produkty?.length) setWynik({ produkty: d.produkty, opisy: d.opisy ?? [] });
+    if (d.ok && d.produkty?.length) setWynik({ produkty: d.produkty, opisy: d.opisy ?? [], linki: d.linki ?? [] });
     else if (d.ok) onGotowe();
     else setInfo(d.blad || "Nie udało się.");
   }
   if (wynik)
     return (
       <div className="rounded-xl border border-linia bg-white p-4 text-[13.5px]">
-        <p className="mb-2 font-bold text-[oklch(45%_0.13_150)]">✓ Zaimportowano z Allegro — {wynik.produkty.length} {wynik.produkty.length === 1 ? "produkt" : "produkty"}:</p>
-        <ul className="mb-2 space-y-1">
-          {wynik.produkty.map((id, i) => (
-            <li key={id}>
-              <a href={`/produkty/${id}`} target="_blank" rel="noreferrer" className="font-semibold underline">
-                {id} ↗
-              </a>{" "}
-              <span className="text-ink-2">— {(wynik.opisy[i] ?? "").replace(`${id}: `, "")}</span>
-            </li>
-          ))}
-        </ul>
+        <p className="mb-2 font-bold text-[oklch(45%_0.13_150)]">✓ Rozdzielono i zaimportowano z Allegro — {wynik.produkty.length} {wynik.produkty.length === 1 ? "produkt" : "produkty"}:</p>
+        <div className="mb-3">
+          {wynik.linki.length ? (
+            <LinkiProduktow linki={wynik.linki} dopisek={(l) => (wynik.opisy.find((o) => o.startsWith(`${l.id}:`)) ?? "").replace(`${l.id}: `, "") || null} />
+          ) : (
+            <p>{wynik.produkty.join(", ")}</p>
+          )}
+        </div>
         <button type="button" onClick={onGotowe} className="rounded-lg bg-ink px-3 py-1.5 text-[13px] font-bold text-white">
           Gotowe
         </button>
@@ -226,7 +224,7 @@ function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => voi
 }
 
 export default function DoSprawdzenia() {
-  const [d, setD] = useState<{ oferty: Oferta[]; pomieszane: Pomieszany[] } | null>(null);
+  const [d, setD] = useState<{ oferty: Oferta[]; pomieszane: Pomieszany[]; rozdzielone?: Link[] } | null>(null);
   const [blad, setBlad] = useState("");
   useEffect(() => {
     fetch("/api/admin/sprawdz")
@@ -252,6 +250,13 @@ export default function DoSprawdzenia() {
           <div className="mb-8 flex flex-col gap-3">
             {d.oferty.length ? d.oferty.map((o) => <KartaOferty key={o.oferta} o={o} onGotowe={() => usunOferte(o.oferta)} />) : <p className="text-[14px] text-ink-2">✓ Nic do sprawdzenia.</p>}
           </div>
+          {d.rozdzielone?.length ? (
+            <details className="mb-8 rounded-xl border border-linia bg-white p-4">
+              <summary className="cursor-pointer text-[16px] font-bold">Rozdzielone produkty — linki ({d.rozdzielone.length})</summary>
+              <p className="mb-3 mt-1 text-[12.5px] text-ink-2">Wszystkie produkty po rozdzieleniu (i po scaleniu dubli) — widoczne w sklepie, po nazwie.</p>
+              <LinkiProduktow linki={d.rozdzielone} />
+            </details>
+          ) : null}
           <h2 className="mb-1 text-[18px] font-bold">Możliwie pomieszane produkty ({d.pomieszane.length})</h2>
           <p className="mb-3 text-[13px] text-ink-2">
             Rozmiary tego samego produktu mają w opisach zupełnie różne zdjęcia. Często to po prostu osobne zdjęcia każdego rozmiaru (wtedy „OK”), ale bywa, że to różne rzeczy pod jednym

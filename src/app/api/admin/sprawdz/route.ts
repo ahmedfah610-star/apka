@@ -8,6 +8,8 @@ import { odlaczRozmiary } from "@/lib/rozdzielanie";
 import { propozycjaPodzialu, wykonajPodzial } from "@/lib/rozdzielAllegro";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { ZNALEZIONE_PRZY_PRZEGLADZIE } from "@/lib/naprawyProduktow";
+import { linkiProduktow } from "@/lib/linkiProduktow";
+import { rozdzieloneId } from "@/lib/rozdzieloneProdukty";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -71,7 +73,9 @@ export async function GET() {
       .filter((p) => (p.rozmiary ?? []).length >= 2)
       .sort((a, b) => Number(b.przeglad) - Number(a.przeglad));
 
-    return Response.json({ ok: true, oferty, pomieszane }, { headers: { "Cache-Control": "no-store" } });
+    // Linki do wszystkich rozdzielonych produktów (widoczne w sklepie).
+    const rozdzielone = (await linkiProduktow(sb, [...(await rozdzieloneId(sb))])).filter((l) => !l.ukryty).sort((a, b) => a.nazwa.localeCompare(b.nazwa, "pl"));
+    return Response.json({ ok: true, oferty, pomieszane, rozdzielone }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return Response.json({ ok: false, blad: e instanceof Error ? e.message : "Błąd" }, { status: 500 });
   }

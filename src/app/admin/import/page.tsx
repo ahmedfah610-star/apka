@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { SynchronizacjaStanow } from "@/components/SynchronizacjaStanow";
 import { NoweZAllegro } from "@/components/NoweZAllegro";
+import { LinkiProduktow, type Link } from "@/components/LinkiProduktow";
 
 interface Status { skonfigurowany: boolean; polaczony: boolean; wygaslo?: boolean; bladPolaczenia?: string | null; historiaPolaczenia?: { czas: string; co: string }[] }
 
@@ -55,16 +56,18 @@ export default function AdminImport() {
     }
   }
 
+  const [linkiNapraw, setLinkiNapraw] = useState<Link[]>([]);
   async function naprawPomieszane() {
     setBusy(true);
     setKomunikat("Rozdzielam pomieszane produkty…");
     try {
       const r = await fetch("/api/admin/allegro", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ akcja: "naprawy" }) });
-      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; blad?: string; wyniki?: { ok: boolean; produkt: string; nowyId?: string; juzZrobione?: boolean; blad?: string }[] };
+      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; blad?: string; wyniki?: { ok: boolean; produkt: string; nowyId?: string; juzZrobione?: boolean; blad?: string; linki?: Link[] }[] };
       const w = d.wyniki ?? [];
       const nowe = w.filter((x) => x.ok && !x.juzZrobione).length;
       const zrobione = w.filter((x) => x.juzZrobione).length;
       const bledy = w.filter((x) => !x.ok);
+      setLinkiNapraw(w.flatMap((x) => x.linki ?? []));
       setKomunikat(
         d.wyniki
           ? `Rozdzielono: ${nowe}${zrobione ? ` · wcześniej zrobione: ${zrobione}` : ""}${bledy.length ? ` · błędy: ${bledy.map((x) => `${x.produkt}: ${x.blad}`).join("; ")}` : ""}`
@@ -144,8 +147,14 @@ export default function AdminImport() {
                   Do sprawdzenia — nowe oferty i pomieszane produkty →
                 </a>
                 <button onClick={naprawPomieszane} disabled={busy} className="rounded-lg border border-linia-2 px-5 py-2.5 text-[13px] font-medium text-ink transition-colors hover:border-ink disabled:opacity-60">
-                  Napraw pomieszane produkty — kamizelki i sweter (jednorazowo)
+                  Napraw pomieszane produkty — kamizelki, sweter, spodnie (jednorazowo)
                 </button>
+                {linkiNapraw.length ? (
+                  <div className="w-full rounded-lg border border-linia bg-szary/30 p-3">
+                    <p className="mb-1.5 text-[13px] font-bold">Produkty po naprawie:</p>
+                    <LinkiProduktow linki={linkiNapraw} />
+                  </div>
+                ) : null}
                 {/* Po dodaniu uprawnień aplikacji na apps.developer.allegro.pl (np. oceny, profil) trzeba pobrać
                     nowy klucz — bez tego Allegro odpowiada 403. Produkty i powiązania zostają bez zmian. */}
                 <details className="w-full" open={!!start}>

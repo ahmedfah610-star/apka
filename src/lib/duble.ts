@@ -5,6 +5,7 @@ import { odcisk, roznica } from "@/lib/odciskZdjecia";
 import { plikZdjecia } from "@/lib/watpliwe";
 import { dodajRozdzielone } from "@/lib/rozdzieloneProdukty";
 import { opisBledu } from "@/lib/bledyAllegro";
+import { linkiProduktow, type LinkProduktu } from "@/lib/linkiProduktow";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -173,7 +174,7 @@ export function polaczProdukty(glowny: any, inne: any[]): Record<string, unknown
 
 /** Scala duble w produkt główny: rozmiary i stany razem, oferty Allegro przepięte, duble ukryte
  *  (adres dubla przekierowuje na główny). Trwałe: import i synchronizacja tego nie cofną. */
-export async function scalDuble(sb: any, glownyId: string, inneIds: string[]): Promise<{ ok: boolean; blad?: string }> {
+export async function scalDuble(sb: any, glownyId: string, inneIds: string[]): Promise<{ ok: boolean; blad?: string; linki?: LinkProduktu[] }> {
   const inneId = [...new Set(inneIds)].filter((x) => x && x !== glownyId).slice(0, 10);
   if (!inneId.length) return { ok: false, blad: "Wybierz produkty do scalenia." };
   const { data: wiersze, error } = await sb.from("produkty").select("*").in("id", [glownyId, ...inneId]);
@@ -193,7 +194,7 @@ export async function scalDuble(sb: any, glownyId: string, inneIds: string[]): P
     if (e3) return { ok: false, blad: e3.message };
   }
   await dodajRozdzielone(sb, [glownyId, ...inneId]); // scalanie przy imporcie ich nie przebuduje
-  return { ok: true };
+  return { ok: true, linki: await linkiProduktow(sb, [glownyId]).catch(() => []) };
 }
 
 /** „To nie duble” — grupa znika z listy na stałe. */
