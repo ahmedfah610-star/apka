@@ -5,14 +5,12 @@ import { SynchronizacjaStanow } from "@/components/SynchronizacjaStanow";
 import { NoweZAllegro } from "@/components/NoweZAllegro";
 
 interface Status { skonfigurowany: boolean; polaczony: boolean; wygaslo?: boolean; bladPolaczenia?: string | null; historiaPolaczenia?: { czas: string; co: string }[] }
-interface Wynik { pobrano: number; zapisano: number; bledy: number; blad?: string }
 
 export default function AdminImport() {
   const [status, setStatus] = useState<Status | null>(null);
   const [start, setStart] = useState<{ userCode: string; link: string; deviceCode: string } | null>(null);
   const [komunikat, setKomunikat] = useState("");
   const [busy, setBusy] = useState(false);
-  const [wynik, setWynik] = useState<Wynik | null>(null);
 
   const odswiezStatus = async () => {
     try {
@@ -26,7 +24,6 @@ export default function AdminImport() {
   async function polacz() {
     setBusy(true);
     setKomunikat("");
-    setWynik(null);
     try {
       const r = await fetch("/api/admin/allegro", {
         method: "POST",
@@ -58,49 +55,9 @@ export default function AdminImport() {
     }
   }
 
-  async function wyczysc() {
-    if (!confirm("Usunąć wszystkie produkty zaimportowane z Allegro? (Twoje ręcznie dodane produkty zostają.)")) return;
-    setBusy(true);
-    setKomunikat("Czyszczenie…");
-    setWynik(null);
-    try {
-      const r = await fetch("/api/admin/allegro", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ akcja: "wyczysc" }),
-      });
-      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; usunieto?: number; blad?: string };
-      setKomunikat(d.ok ? `Usunięto ${d.usunieto ?? 0} zaimportowanych produktów. Teraz kliknij „Importuj oferty".` : `Błąd: ${d.blad || "nie udało się"}`);
-    } catch {
-      setKomunikat("Błąd połączenia podczas czyszczenia.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function scalProdukty() {
-    setBusy(true);
-    setKomunikat("Łączenie rozmiarów w produkty i poprawianie kategorii… (chwilę to potrwa)");
-    setWynik(null);
-    try {
-      const r = await fetch("/api/admin/allegro", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ akcja: "scal" }),
-      });
-      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; przed?: number; po?: number; blad?: string };
-      setKomunikat(d.ok ? `Gotowe: ${d.przed ?? 0} ofert połączono w ${d.po ?? 0} produktów.` : `Błąd: ${d.blad || "nie udało się"}`);
-    } catch {
-      setKomunikat("Błąd połączenia (spróbuj kliknąć jeszcze raz — operacja jest bezpieczna do powtórzenia).");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function naprawPomieszane() {
     setBusy(true);
     setKomunikat("Rozdzielam pomieszane produkty…");
-    setWynik(null);
     try {
       const r = await fetch("/api/admin/allegro", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ akcja: "naprawy" }) });
       const d = (await r.json().catch(() => ({}))) as { ok?: boolean; blad?: string; wyniki?: { ok: boolean; produkt: string; nowyId?: string; juzZrobione?: boolean; blad?: string }[] };
@@ -120,115 +77,11 @@ export default function AdminImport() {
     }
   }
 
-  async function poprawKategorie() {
-    setBusy(true);
-    setKomunikat("Przeliczanie kategorii…");
-    setWynik(null);
-    try {
-      const r = await fetch("/api/admin/allegro", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ akcja: "przeklasyfikuj" }),
-      });
-      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; zmieniono?: number; blad?: string };
-      setKomunikat(d.ok ? `Poprawiono kategorie: ${d.zmieniono ?? 0} produktów.` : `Błąd: ${d.blad || "nie udało się"}`);
-    } catch {
-      setKomunikat("Błąd połączenia.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function usunWszystko() {
-    if (!confirm("UWAGA: to usunie WSZYSTKIE produkty ze sklepu (stare i zaimportowane). Na pewno?")) return;
-    if (!confirm("Ostatnie ostrzeżenie — sklep zostanie pusty do czasu importu. Kontynuować?")) return;
-    setBusy(true);
-    setKomunikat("Usuwanie wszystkich produktów…");
-    setWynik(null);
-    try {
-      const r = await fetch("/api/admin/allegro", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ akcja: "wyczysc_wszystko" }),
-      });
-      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; usunieto?: number; blad?: string };
-      setKomunikat(d.ok ? `Usunięto ${d.usunieto ?? 0} produktów. Teraz kliknij „Importuj oferty".` : `Błąd: ${d.blad || "nie udało się"}`);
-    } catch {
-      setKomunikat("Błąd połączenia podczas usuwania.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function importuj() {
-    setBusy(true);
-    setWynik(null);
-    // Import porcjami: wołamy endpoint w pętli, aż koniec === true.
-    let offset = 0;
-    let zapisano = 0;
-    let pobrano = 0;
-    let bledy = 0;
-    let pierwszyBlad = "";
-    try {
-      for (let i = 0; i < 1000; i++) {
-        setKomunikat(`Import w toku… zapisano ${zapisano} ofert`);
-        const r = await fetch("/api/admin/allegro", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ akcja: "import", tylkoAktywne: true, offset }),
-        });
-        const d = (await r.json().catch(() => ({}))) as { ok?: boolean; pobrano?: number; zapisano?: number; bledy?: number; koniec?: boolean; blad?: string };
-        if (!r.ok || d.ok === false) {
-          setKomunikat(`Błąd: ${d.blad || `serwer zwrócił ${r.status}`}`);
-          setWynik({ pobrano, zapisano, bledy });
-          setBusy(false);
-          return;
-        }
-        zapisano += d.zapisano ?? 0;
-        pobrano += d.pobrano ?? 0;
-        bledy += d.bledy ?? 0;
-        offset += d.pobrano ?? 0;
-        if (d.blad) pierwszyBlad = d.blad;
-        if (d.koniec || (d.pobrano ?? 0) === 0) break;
-      }
-      setWynik({ pobrano, zapisano, bledy });
-      // Oferty są zapisane jako ukryte — od razu scalamy je w produkty sklepu.
-      // Zakończone na Allegro usuwamy tylko po imporcie bez błędów.
-      setKomunikat("Łączenie rozmiarów w produkty…");
-      const rs = await fetch("/api/admin/allegro", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ akcja: "scal", usunNieaktualne: bledy === 0 }),
-      });
-      const ds = (await rs.json().catch(() => ({}))) as { ok?: boolean; po?: number; usunieteNieaktualne?: number; blad?: string };
-      await fetch("/api/admin/allegro", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ akcja: "przeklasyfikuj" }),
-      }).catch(() => {});
-      if (!ds.ok) {
-        setKomunikat(`Import zapisany, ale łączenie się nie powiodło: ${ds.blad || "błąd"} — kliknij „Połącz rozmiary".`);
-      } else {
-        const usun = ds.usunieteNieaktualne ? `, usunięto ${ds.usunieteNieaktualne} zakończonych` : "";
-        setKomunikat(
-          bledy && pierwszyBlad
-            ? `Zakończono (${ds.po ?? 0} produktów), ale ${bledy} ofert z błędem. Pierwszy błąd: ${pierwszyBlad}`
-            : `Import zakończony ✓ — ${ds.po ?? 0} produktów w sklepie${usun}.`,
-        );
-      }
-    } catch {
-      setKomunikat(`Przerwano połączenie. Zapisano dotąd ${zapisano} ofert — kliknij „Importuj" ponownie, aby dokończyć.`);
-      setWynik({ pobrano, zapisano, bledy });
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-[26px] font-bold tracking-tight">Import z Allegro</h1>
-        <p className="text-[14px] text-ink-2">Pobierz swoje oferty z Allegro (opisy, zdjęcia, rozmiary, kolor, stan) prosto do sklepu.</p>
+        <h1 className="text-[26px] font-bold tracking-tight">Allegro</h1>
+        <p className="text-[14px] text-ink-2">Połączenie sklepu z Allegro: nowe oferty trafiają do sklepu, a stany synchronizują się same codziennie wieczorem.</p>
       </div>
 
       {!status ? (
@@ -287,30 +140,12 @@ export default function AdminImport() {
               </>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
-                <button onClick={importuj} disabled={busy} className="rounded-lg bg-ink px-6 py-2.5 text-[13px] font-semibold tracking-wide text-tlo transition-colors hover:bg-akcent disabled:opacity-60">
-                  {busy ? "IMPORTOWANIE…" : "IMPORTUJ OFERTY"}
-                </button>
-                <button onClick={scalProdukty} disabled={busy} className="rounded-lg bg-akcent px-5 py-2.5 text-[13px] font-semibold tracking-wide text-tlo transition-colors hover:bg-ink disabled:opacity-60">
-                  Połącz rozmiary + popraw kategorie
-                </button>
-                <button onClick={poprawKategorie} disabled={busy} className="rounded-lg border border-linia-2 px-5 py-2.5 text-[13px] font-medium text-ink transition-colors hover:border-ink disabled:opacity-60">
-                  Popraw kategorie
-                </button>
+                <a href="/admin/sprawdz" className="rounded-lg bg-ink px-5 py-2.5 text-[13px] font-semibold text-white no-underline hover:bg-akcent">
+                  Do sprawdzenia — nowe oferty i pomieszane produkty →
+                </a>
                 <button onClick={naprawPomieszane} disabled={busy} className="rounded-lg border border-linia-2 px-5 py-2.5 text-[13px] font-medium text-ink transition-colors hover:border-ink disabled:opacity-60">
-                  Napraw pomieszane produkty (kamizelki)
+                  Napraw pomieszane kamizelki (jednorazowo)
                 </button>
-                {/* Operacje kasujące — schowane, żeby nie kliknąć ich przypadkiem (zwłaszcza na telefonie). */}
-                <details className="w-full">
-                  <summary className="cursor-pointer text-[13px] text-ink-2 hover:text-ink">Zaawansowane (kasowanie produktów)</summary>
-                  <div className="mt-3 flex flex-wrap gap-3">
-                    <button onClick={wyczysc} disabled={busy} className="rounded-lg border border-linia-2 px-5 py-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:border-akcent hover:text-akcent disabled:opacity-60">
-                      Wyczyść zaimportowane
-                    </button>
-                    <button onClick={usunWszystko} disabled={busy} className="rounded-lg border border-akcent/50 px-5 py-2.5 text-[13px] font-medium text-akcent transition-colors hover:bg-akcent hover:text-tlo disabled:opacity-60">
-                      Usuń WSZYSTKIE produkty
-                    </button>
-                  </div>
-                </details>
                 {/* Po dodaniu uprawnień aplikacji na apps.developer.allegro.pl (np. oceny, profil) trzeba pobrać
                     nowy klucz — bez tego Allegro odpowiada 403. Produkty i powiązania zostają bez zmian. */}
                 <details className="w-full" open={!!start}>
@@ -336,12 +171,6 @@ export default function AdminImport() {
           {status.polaczony ? <SynchronizacjaStanow /> : null}
 
           {komunikat ? <p className="text-[13.5px] text-ink-2">{komunikat}</p> : null}
-          {wynik && !wynik.blad ? (
-            <div className="rounded-xl border border-linia bg-white p-5 text-[14px]">
-              <p><strong>{wynik.zapisano}</strong> ofert zapisanych z {wynik.pobrano} pobranych{wynik.bledy ? `, ${wynik.bledy} z błędem` : ""}.</p>
-              <p className="mt-1 text-[13px] text-ink-2">Sprawdź je w zakładce <a href="/admin/produkty" className="underline hover:text-akcent">Produkty</a> — możesz poprawić kategorię, wiek i stan.</p>
-            </div>
-          ) : null}
         </div>
       )}
     </div>

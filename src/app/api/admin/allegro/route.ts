@@ -204,25 +204,8 @@ export async function POST(req: Request) {
     return Response.json(r);
   }
 
-  if (b.akcja === "wyczysc") {
-    // Usuwa TYLKO produkty zaimportowane z Allegro (id zaczyna się od "al-").
-    const sb = sbService();
-    if (!sb) return Response.json({ ok: false, blad: "Brak bazy" }, { status: 500 });
-    const { error, count } = await sb.from("produkty").delete({ count: "exact" }).like("id", "al-%");
-    if (error) return Response.json({ ok: false, blad: error.message }, { status: 500 });
-    odswiezPoZmianieStanu();
-    return Response.json({ ok: true, usunieto: count ?? 0 });
-  }
-
-  if (b.akcja === "wyczysc_wszystko") {
-    // Usuwa WSZYSTKIE produkty (czysta karta). Wymaga potwierdzenia z panelu.
-    const sb = sbService();
-    if (!sb) return Response.json({ ok: false, blad: "Brak bazy" }, { status: 500 });
-    const { error, count } = await sb.from("produkty").delete({ count: "exact" }).not("id", "is", null);
-    if (error) return Response.json({ ok: false, blad: error.message }, { status: 500 });
-    odswiezPoZmianieStanu();
-    return Response.json({ ok: true, usunieto: count ?? 0 });
-  }
+  // „Wyczyść zaimportowane” i „Usuń WSZYSTKIE produkty” usunięte z panelu (12.12.2026) — kasowały
+  // cały katalog jednym kliknięciem, a sklep ich już nie potrzebuje.
 
   // Rozdzielenie pomieszanych produktów (lib/naprawyProduktow) — bezpieczne do powtórzenia.
   if (b.akcja === "naprawy") {

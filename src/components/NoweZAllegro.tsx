@@ -75,8 +75,9 @@ export function NoweZAllegro() {
         <span>
           Dokładaj od razu brakujące rozmiary do istniejących produktów
           <span className="block text-[12.5px] text-ink-2">
-            Wyłączone: teraz tylko pokażę je na liście. Nocna synchronizacja stanów i tak dołoży rozmiar, który jest w sprzedaży na Allegro (z jego
-            ilością i opisem) — nazwy, opisy, zdjęcia i ceny starych produktów zostają bez zmian.
+            Wyłączone: teraz tylko pokażę je na liście. Wieczorna synchronizacja stanów i tak dołoży rozmiar, który jest w sprzedaży na Allegro (z jego
+            ilością i opisem), jeśli zdjęcia pasują do produktu — inaczej oferta czeka w „Do sprawdzenia”. Nazwy, opisy, zdjęcia i ceny starych
+            produktów zostają bez zmian.
           </span>
         </span>
       </label>

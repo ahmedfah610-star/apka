@@ -38,7 +38,7 @@ export function SynchronizacjaStanow() {
   return (
     <section className="rounded-xl border border-linia bg-white p-5">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[15px] font-bold">Stany z Allegro — codziennie ok. 22:00</h2>
+        <h2 className="text-[15px] font-bold">Stany z Allegro — codziennie ok. 21:00 (latem 22:00)</h2>
         <button
           onClick={teraz}
           disabled={trwa}
