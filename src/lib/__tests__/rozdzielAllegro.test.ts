@@ -65,7 +65,10 @@ const OFERTY: Record<string, unknown> = {
 };
 vi.mock("@/lib/allegroImport", async (orig) => ({
   ...(await orig<typeof import("@/lib/allegroImport")>()),
-  szczegoly: async (id: string) => OFERTY[id],
+  szczegoly: async (id: string) => {
+    if (!OFERTY[id]) throw new Error(`Allegro /sale/product-offers/${id} → 404: {"errors":[]}`);
+    return OFERTY[id];
+  },
 }));
 vi.mock("@/lib/odciskZdjecia", () => ({ wspolneZdjecie: async () => false }));
 
@@ -148,5 +151,15 @@ describe("rozdziel według Allegro", () => {
     expect(new Set(baza.allegro_oferty.map((o) => o.produkt_id)).size).toBe(4);
     const glowny = baza.produkty.find((x) => x.id === "al-m-i49ju7")!;
     expect(glowny.rozmiary).toEqual(["M"]);
+  });
+
+  it("oferta, której Allegro nie oddaje, jest pominięta i zgłoszona — reszta dzieli się normalnie", async () => {
+    baza.produkty[0].rozmiary = ["S", "M", "L", "XL", "XXL"];
+    baza.allegro_oferty.push({ oferta_id: "999", produkt_id: "al-m-i49ju7", rozmiar: "S" });
+    const p = await propozycjaPodzialu(sb, "al-m-i49ju7");
+    if (!p.ok) throw new Error(p.blad);
+    expect(p.pominiete).toEqual([{ oferta: "999", rozmiar: "S", blad: "oferty nie ma już na Allegro" }]);
+    expect(p.bezOferty).toEqual(["S"]);
+    expect(p.grupy).toHaveLength(2);
   });
 });

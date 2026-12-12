@@ -5,6 +5,7 @@ import { wspolneZdjecie } from "@/lib/odciskZdjecia";
 import { plikZdjecia, zdjeciaZOpisu } from "@/lib/watpliwe";
 import { dodajRozdzielone } from "@/lib/rozdzieloneProdukty";
 import { pobierzOpisZAllegro } from "@/lib/allegroOpis";
+import { opisBledu } from "@/lib/bledyAllegro";
 import type { Kategoria } from "@/data/produkty";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -29,17 +30,27 @@ export type OfertaPodzialu = {
 };
 export type GrupaPodzialu = { kolor: string | null; rozmiary: string[]; oferty: string[]; zdjecia: string[] };
 export type Propozycja =
-  | { ok: true; produkt: string; nazwa: string; glowna: number; grupy: GrupaPodzialu[]; oferty: OfertaPodzialu[]; bezOferty: string[] }
+  | { ok: true; produkt: string; nazwa: string; glowna: number; grupy: GrupaPodzialu[]; oferty: OfertaPodzialu[]; bezOferty: string[]; pominiete: Pominieta[] }
   | { ok: false; blad: string };
 
 const normKolor = (k: string | null) => (k ?? "").toLowerCase().replace(/\s+/g, " ").trim();
 
-export async function ofertyProduktu(sb: any, produktId: string): Promise<OfertaPodzialu[]> {
+export type Pominieta = { oferta: string; rozmiar: string | null; blad: string };
+
+/** Oferty produktu prosto z Allegro. Oferta, której Allegro nie oddaje (np. usunięta), jest pomijana
+ *  i zgłaszana — jej rozmiar zostaje przy głównym produkcie; błąd całości tylko gdy nie ma żadnej. */
+export async function ofertyProduktu(sb: any, produktId: string, pominiete: Pominieta[] = []): Promise<OfertaPodzialu[]> {
   const { data, error } = await sb.from("allegro_oferty").select("oferta_id, rozmiar").eq("produkt_id", produktId).limit(50);
   if (error) throw new Error(error.message);
   const wynik: OfertaPodzialu[] = [];
   for (const o of (data ?? []) as { oferta_id: string; rozmiar: string | null }[]) {
-    const det = await szczegoly(o.oferta_id);
+    let det: any;
+    try {
+      det = await szczegoly(o.oferta_id);
+    } catch (e) {
+      pominiete.push({ oferta: o.oferta_id, rozmiar: o.rozmiar, blad: e instanceof Error ? opisBledu(e.message) : "błąd" });
+      continue;
+    }
     const m = mapujOferte({ ...det, id: det?.id ?? o.oferta_id });
     const w = m.wiersz as any;
     wynik.push({
@@ -121,17 +132,24 @@ export async function propozycjaPodzialu(sb: any, produktId: string, osobno = fa
   const { data: p } = await sb.from("produkty").select("id, nazwa, zdjecie, rozmiary").eq("id", produktId).maybeSingle();
   if (!p) return { ok: false, blad: "Nie ma takiego produktu." };
   let oferty: OfertaPodzialu[];
+  const pominiete: Pominieta[] = [];
   try {
-    oferty = await ofertyProduktu(sb, produktId);
+    oferty = await ofertyProduktu(sb, produktId, pominiete);
   } catch (e) {
-    return { ok: false, blad: `Nie udało się pobrać ofert z Allegro: ${e instanceof Error ? e.message.slice(0, 160) : "błąd"}` };
+    return { ok: false, blad: `Nie udało się pobrać ofert z Allegro: ${e instanceof Error ? opisBledu(e.message) : "błąd"}` };
   }
-  if (!oferty.length) return { ok: false, blad: "Produkt nie jest powiązany z żadną ofertą Allegro." };
+  if (!oferty.length)
+    return {
+      ok: false,
+      blad: pominiete.length
+        ? `Nie udało się pobrać żadnej oferty z Allegro: ${pominiete.map((p) => `nr ${p.oferta}${p.rozmiar ? ` (rozm. ${p.rozmiar})` : ""} — ${p.blad}`).join("; ")}`
+        : "Produkt nie jest powiązany z żadną ofertą Allegro.",
+    };
   const { grupy, glowna } = await grupujOferty(oferty, p.zdjecie ?? null, osobno);
   // Rozmiary sklepu bez powiązanej oferty zostają przy głównym produkcie (nic nie znika).
   const zOfert = new Set(oferty.map((o) => o.rozmiar).filter(Boolean));
   const bezOferty = ((p.rozmiary ?? []) as string[]).map(String).filter((r) => !zOfert.has(r));
-  return { ok: true, produkt: produktId, nazwa: p.nazwa, glowna, grupy, oferty, bezOferty };
+  return { ok: true, produkt: produktId, nazwa: p.nazwa, glowna, grupy, oferty, bezOferty, pominiete };
 }
 
 export type WynikPodzialu = { ok: boolean; blad?: string; produkty?: string[]; opisy?: string[] };

@@ -82,7 +82,12 @@ function KartaOferty({ o, onGotowe }: { o: Oferta; onGotowe: () => void }) {
   );
 }
 
-type Podglad = { grupy: { kolor: string | null; rozmiary: string[]; oferty: string[]; zdjecia: string[] }[]; glowna: number; bezOferty: string[] };
+type Podglad = {
+  grupy: { kolor: string | null; rozmiary: string[]; oferty: string[]; zdjecia: string[] }[];
+  glowna: number;
+  bezOferty: string[];
+  pominiete: { oferta: string; rozmiar: string | null; blad: string }[];
+};
 
 function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => void }) {
   const [podglad, setPodglad] = useState<Podglad | null>(null);
@@ -164,7 +169,7 @@ function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => voi
               const d = (await wyslij({ akcja: "podzial-podglad", produkt: p.id, osobno: true })) as { ok?: boolean; blad?: string } & Partial<Podglad>;
               setBusy(false);
               if (d.ok && d.grupy) {
-                setPodglad({ grupy: d.grupy, glowna: d.glowna ?? 0, bezOferty: d.bezOferty ?? [] });
+                setPodglad({ grupy: d.grupy, glowna: d.glowna ?? 0, bezOferty: d.bezOferty ?? [], pominiete: d.pominiete ?? [] });
                 setInfo("");
               } else setInfo(d.blad || "Nie udało się pobrać ofert.");
             }}
@@ -199,6 +204,11 @@ function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => voi
               </div>
             </div>
           ))}
+          {podglad.pominiete.length ? (
+            <p className="text-[12.5px] font-semibold text-cena">
+              Pominięte oferty: {podglad.pominiete.map((o) => `nr ${o.oferta}${o.rozmiar ? ` (rozm. ${o.rozmiar})` : ""} — ${o.blad}`).join("; ")}.
+            </p>
+          ) : null}
           {podglad.bezOferty.length ? <p className="text-[12.5px] text-ink-2">Rozmiary bez oferty na Allegro ({podglad.bezOferty.join(", ")}) zostają w tym produkcie.</p> : null}
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" disabled={busy} onClick={() => wykonaj({ akcja: "podzial", produkt: p.id, osobno: true })} className="rounded-lg bg-ink px-4 py-2 font-bold text-white disabled:opacity-50">

@@ -1,4 +1,5 @@
 import { mapujOferte, szczegoly } from "@/lib/allegroImport";
+import { opisBledu } from "@/lib/bledyAllegro";
 
 // „Pobierz opis z Allegro” (panel → Edytuj produkt): aktualny opis z ofert Allegro powiązanych
 // z produktem — opis główny i opis każdego rozmiaru. Zdjęcia, stany i ceny zostają bez zmian.
@@ -68,7 +69,7 @@ export async function pobierzOpisZAllegro(sb: Sb, produktId: string): Promise<Wy
       raport.push({ oferta: o.oferta_id, rozmiar: m.rozmiar ?? o.rozmiar ?? null, ok: !!html?.trim(), blad: html?.trim() ? undefined : "oferta bez opisu" });
     } catch (e) {
       bledy.push(o.oferta_id);
-      const blad = e instanceof Error ? e.message.slice(0, 200) : "nieznany błąd";
+      const blad = e instanceof Error ? opisBledu(e.message) : "nieznany błąd";
       raport.push({ oferta: o.oferta_id, rozmiar: o.rozmiar, ok: false, blad });
       console.error(`[allegro-opis] ${produktId}: oferta ${o.oferta_id} — ${blad}`);
     }

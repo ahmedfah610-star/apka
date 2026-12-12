@@ -285,13 +285,23 @@ async function listaOfert(tylkoAktywne = true): Promise<OfertaLista[]> {
   return wynik;
 }
 
-/** Szczegóły oferty (opis, parametry, zdjęcia, stan). */
+/** Szczegóły oferty (opis, parametry, zdjęcia, stan).
+ *  Tylko /sale/product-offers — stary /sale/offers/{id} Allegro wyłączyło (403 ACCESS_DENIED), a zapasowe
+ *  zapytanie tam przykrywało prawdziwy błąd. Chwilowe błędy (limit 429, 5xx, przekroczony czas) — ponawiamy. */
 export async function szczegoly(id: string): Promise<any> {
-  try {
-    return await allegroGet<any>(`/sale/product-offers/${id}`);
-  } catch {
-    return await allegroGet<any>(`/sale/offers/${id}`);
+  let blad: unknown;
+  for (let proba = 0; proba < 3; proba++) {
+    try {
+      return await allegroGet<any>(`/sale/product-offers/${id}`);
+    } catch (e) {
+      blad = e;
+      const m = e instanceof Error ? e.message : "";
+      const chwilowy = /→ (429|5\d\d):/.test(m) || /timeout|aborted|fetch failed/i.test(m);
+      if (!chwilowy) break;
+      await new Promise((r) => setTimeout(r, 800 * (proba + 1)));
+    }
   }
+  throw blad;
 }
 
 // Zapis jednej oferty z GRUPOWANIEM wariantów rozmiaru w jeden produkt.
