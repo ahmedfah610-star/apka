@@ -44,11 +44,24 @@ const oferta = (id: string, rozmiar: string, zdj: string, sztuk: number) => ({
   images: [{ url: Z(zdj) }, { url: Z(`${id}-detal`) }],
   description: { sections: [{ items: [{ type: "TEXT", content: `<p>Sweter ${zdj} — rozmiar ${rozmiar}, wymiary…</p>` }] }] },
 });
+const spodnie = (id: string, rozmiar: string, zdj: string) => ({
+  ...oferta(id, rozmiar, zdj, 1),
+  name: `Spodnie dresowe dla chłopca london ${rozmiar}`,
+  parameters: [
+    { name: "Rozmiar", values: [rozmiar] },
+    { name: "Kolor", values: ["czarny"] },
+  ],
+  images: [{ url: Z(zdj) }, { url: Z("kolaz") }],
+  description: { sections: [{ items: [{ type: "IMAGE", url: Z(zdj) }, { type: "IMAGE", url: Z("kolaz") }, { type: "TEXT", content: `<p>Spodnie ${rozmiar}</p>` }] }] },
+});
 const OFERTY: Record<string, unknown> = {
   "1": oferta("1", "M", "czarny", 1),
   "2": oferta("2", "L", "czarny", 2),
   "3": oferta("3", "XL", "morski", 1),
   "4": oferta("4", "XXL", "morski", 3),
+  // Spodnie „london”: 86 niebiesko-czerwone, 92 szaro-niebieskie; obie mają w galerii i opisie ten sam kolaż.
+  "5": spodnie("5", "86", "niebieskie"),
+  "6": spodnie("6", "92", "szare"),
 };
 vi.mock("@/lib/allegroImport", async (orig) => ({
   ...(await orig<typeof import("@/lib/allegroImport")>()),
@@ -113,5 +126,27 @@ describe("rozdziel według Allegro", () => {
     // Powtórka nie dubluje (te same oferty → ten sam produkt).
     await wykonajPodzial(sb, nowy.id);
     expect(baza.produkty).toHaveLength(2);
+  });
+
+  it("wspólny kolaż nie skleja różnych rzeczy i nie trafia do ich galerii", async () => {
+    baza.produkty.push({ ...baza.produkty[0], id: "al-m-gf07k6", kolor: "czarny", rozmiary: ["86", "92"], zdjecie: Z("niebieskie"), zdjecia: [Z("niebieskie"), Z("szare"), Z("kolaz")], poprawki: null });
+    baza.allegro_oferty.push({ oferta_id: "5", produkt_id: "al-m-gf07k6", rozmiar: "86" }, { oferta_id: "6", produkt_id: "al-m-gf07k6", rozmiar: "92" });
+    const p = await propozycjaPodzialu(sb, "al-m-gf07k6");
+    if (!p.ok) throw new Error(p.blad);
+    expect(p.grupy.map((g) => g.rozmiary)).toEqual([["86"], ["92"]]);
+    expect(p.grupy.flatMap((g) => g.zdjecia).some((z) => z.includes("kolaz"))).toBe(false);
+    expect(p.grupy[p.glowna].zdjecia[0]).toBe(Z("niebieskie"));
+  });
+
+  it("osobno: każda oferta Allegro = osobny produkt, nawet gdy zdjęcie wspólne", async () => {
+    const p = await propozycjaPodzialu(sb, "al-m-i49ju7", true);
+    if (!p.ok) throw new Error(p.blad);
+    expect(p.grupy.map((g) => g.rozmiary)).toEqual([["M"], ["L"], ["XL"], ["XXL"]]);
+    const r = await wykonajPodzial(sb, "al-m-i49ju7", true);
+    expect(r.ok).toBe(true);
+    expect(r.produkty).toHaveLength(4);
+    expect(new Set(baza.allegro_oferty.map((o) => o.produkt_id)).size).toBe(4);
+    const glowny = baza.produkty.find((x) => x.id === "al-m-i49ju7")!;
+    expect(glowny.rozmiary).toEqual(["M"]);
   });
 });

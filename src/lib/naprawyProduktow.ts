@@ -54,6 +54,7 @@ export const ZNALEZIONE_PRZY_PRZEGLADZIE = [
 /** Rozdzielane automatycznie według danych z Allegro (kolor i zdjęcia każdej oferty) + świeże opisy. */
 export const PODZIAL_WEDLUG_ALLEGRO = [
   "al-m-i49ju7", // sweter męski półgolf z zamkiem: czarny i morski pod jednym produktem (kolor „inny”)
+  "al-m-gf07k6", // spodnie dresowe „london”: 86 niebiesko-czerwone, 92 szaro-niebieskie (+ kolaż w galerii)
 ];
 
 export async function wykonajNaprawy(sb: any): Promise<WynikOdlaczenia[]> {

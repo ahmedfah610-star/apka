@@ -58,27 +58,46 @@ export async function ofertyProduktu(sb: any, produktId: string): Promise<Oferta
   return wynik;
 }
 
-/** Ta sama rzecz: ten sam kolor w ofercie i wspólne zdjęcie (plik albo ten sam obraz). */
+/** Główne zdjęcie oferty: pierwsze w opisie (tam sprzedawca pokazuje TĘ rzecz), a bez zdjęć w opisie — pierwsze z galerii.
+ *  Dalsze zdjęcia bywają wspólne dla różnych rzeczy (kolaż „wszystkie kolory”, zdjęcia dorzucone na końcu opisu). */
+export const glowneZdjecie = (o: Pick<OfertaPodzialu, "zdjecia" | "opisZdjecia">): string | null => o.opisZdjecia[0] ?? o.zdjecia[0] ?? null;
+
+/** Ta sama rzecz: ten sam kolor w ofercie i to samo główne zdjęcie (ten sam plik albo ten sam obraz wgrany ponownie). */
 async function taSamaRzecz(a: OfertaPodzialu, b: OfertaPodzialu): Promise<boolean> {
   if (normKolor(a.kolor) !== normKolor(b.kolor)) return false;
-  const pa = [...a.zdjecia, ...a.opisZdjecia];
-  const pb = new Set([...b.zdjecia, ...b.opisZdjecia].map(plikZdjecia));
-  if (pa.some((z) => pb.has(plikZdjecia(z)))) return true;
-  return wspolneZdjecie([...a.zdjecia.slice(0, 2), ...a.opisZdjecia.slice(0, 2)], [...b.zdjecia.slice(0, 2), ...b.opisZdjecia.slice(0, 2)]);
+  const ga = glowneZdjecie(a);
+  const gb = glowneZdjecie(b);
+  if (!ga || !gb) return false;
+  if (plikZdjecia(ga) === plikZdjecia(gb)) return true;
+  return wspolneZdjecie([ga], [gb]);
 }
 
 /** Grupy ofert (czysta logika na danych — testowalna). */
-export async function grupujOferty(oferty: OfertaPodzialu[], zdjecieProduktu: string | null): Promise<{ grupy: GrupaPodzialu[]; glowna: number }> {
+/** `osobno`: każda oferta Allegro = osobny produkt (bez łączenia po zdjęciach). */
+export async function grupujOferty(
+  oferty: OfertaPodzialu[],
+  zdjecieProduktu: string | null,
+  osobno = false,
+): Promise<{ grupy: GrupaPodzialu[]; glowna: number }> {
   const rodzic = oferty.map((_, i) => i);
   const korzen = (i: number): number => (rodzic[i] === i ? i : (rodzic[i] = korzen(rodzic[i])));
-  for (let i = 0; i < oferty.length; i++)
-    for (let j = i + 1; j < oferty.length; j++) if (korzen(i) !== korzen(j) && (await taSamaRzecz(oferty[i], oferty[j]))) rodzic[korzen(j)] = korzen(i);
+  if (!osobno)
+    for (let i = 0; i < oferty.length; i++)
+      for (let j = i + 1; j < oferty.length; j++) if (korzen(i) !== korzen(j) && (await taSamaRzecz(oferty[i], oferty[j]))) rodzic[korzen(j)] = korzen(i);
   const mapa = new Map<number, OfertaPodzialu[]>();
   oferty.forEach((o, i) => mapa.set(korzen(i), [...(mapa.get(korzen(i)) ?? []), o]));
-  const grupy: GrupaPodzialu[] = [...mapa.values()].map((g) => {
+  const listy = [...mapa.values()];
+  // Ile grup ma dane zdjęcie w galerii — zdjęcie wspólne dla kilku rzeczy (kolaż, skopiowana galeria)
+  // nie trafia do żadnej z nich, chyba że grupa nie miałaby wtedy żadnego zdjęcia.
+  const wGrupach = new Map<string, number>();
+  for (const g of listy) for (const f of new Set(g.flatMap((o) => o.zdjecia).map(plikZdjecia))) wGrupach.set(f, (wGrupach.get(f) ?? 0) + 1);
+  const grupy: GrupaPodzialu[] = listy.map((g) => {
     const zdj: string[] = [];
     const pliki = new Set<string>();
-    for (const z of g.flatMap((o) => o.zdjecia))
+    const wlasne = g.flatMap((o) => o.zdjecia).filter((z) => listy.length < 2 || (wGrupach.get(plikZdjecia(z)) ?? 0) < 2);
+    // Główne zdjęcia ofert na początek galerii (to one pokazują tę rzecz).
+    const kolejnosc = [...g.map(glowneZdjecie).filter((z): z is string => !!z), ...(wlasne.length ? wlasne : g.flatMap((o) => o.zdjecia))];
+    for (const z of kolejnosc)
       if (!pliki.has(plikZdjecia(z))) {
         pliki.add(plikZdjecia(z));
         zdj.push(z);
@@ -98,7 +117,7 @@ export async function grupujOferty(oferty: OfertaPodzialu[], zdjecieProduktu: st
   return { grupy, glowna };
 }
 
-export async function propozycjaPodzialu(sb: any, produktId: string): Promise<Propozycja> {
+export async function propozycjaPodzialu(sb: any, produktId: string, osobno = false): Promise<Propozycja> {
   const { data: p } = await sb.from("produkty").select("id, nazwa, zdjecie, rozmiary").eq("id", produktId).maybeSingle();
   if (!p) return { ok: false, blad: "Nie ma takiego produktu." };
   let oferty: OfertaPodzialu[];
@@ -108,7 +127,7 @@ export async function propozycjaPodzialu(sb: any, produktId: string): Promise<Pr
     return { ok: false, blad: `Nie udało się pobrać ofert z Allegro: ${e instanceof Error ? e.message.slice(0, 160) : "błąd"}` };
   }
   if (!oferty.length) return { ok: false, blad: "Produkt nie jest powiązany z żadną ofertą Allegro." };
-  const { grupy, glowna } = await grupujOferty(oferty, p.zdjecie ?? null);
+  const { grupy, glowna } = await grupujOferty(oferty, p.zdjecie ?? null, osobno);
   // Rozmiary sklepu bez powiązanej oferty zostają przy głównym produkcie (nic nie znika).
   const zOfert = new Set(oferty.map((o) => o.rozmiar).filter(Boolean));
   const bezOferty = ((p.rozmiary ?? []) as string[]).map(String).filter((r) => !zOfert.has(r));
@@ -118,8 +137,8 @@ export async function propozycjaPodzialu(sb: any, produktId: string): Promise<Pr
 export type WynikPodzialu = { ok: boolean; blad?: string; produkty?: string[]; opisy?: string[] };
 
 /** Wykonuje podział (świeże dane z Allegro, nie z przeglądarki) i wgrywa aktualne opisy. */
-export async function wykonajPodzial(sb: any, produktId: string): Promise<WynikPodzialu> {
-  const prop = await propozycjaPodzialu(sb, produktId);
+export async function wykonajPodzial(sb: any, produktId: string, osobno = false): Promise<WynikPodzialu> {
+  const prop = await propozycjaPodzialu(sb, produktId, osobno);
   if (!prop.ok) return { ok: false, blad: prop.blad };
   const { data: src } = await sb.from("produkty").select("*").eq("id", produktId).maybeSingle();
   if (!src) return { ok: false, blad: "Nie ma takiego produktu." };

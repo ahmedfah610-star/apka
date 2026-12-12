@@ -103,11 +103,11 @@ export async function POST(req: Request) {
     }
     // „Rozdziel według Allegro”: podgląd grup (oferty → kolor, zdjęcia, rozmiary), potem wykonanie.
     if (b.akcja === "podzial-podglad") {
-      const r = await propozycjaPodzialu(sb, tekst(b.produkt, 80));
+      const r = await propozycjaPodzialu(sb, tekst(b.produkt, 80), b.osobno === true);
       return Response.json(r, { status: r.ok ? 200 : 400 });
     }
     if (b.akcja === "podzial") {
-      const r = await wykonajPodzial(sb, tekst(b.produkt, 80));
+      const r = await wykonajPodzial(sb, tekst(b.produkt, 80), b.osobno === true);
       if (r.ok) odswiezPoZmianieStanu();
       return Response.json(r, { status: r.ok ? 200 : 400 });
     }

@@ -36,7 +36,8 @@ export async function pewneDopasowanie(oferta: DaneZdjec, produkt: DaneZdjec): P
   const opisOferty = zOpisow(oferta);
   // Z galerii tylko 2 pierwsze zdjęcia — dalej bywają wspólne kolaże („wszystkie kolory spodni”),
   // które pasowałyby do wielu różnych produktów.
-  const wzor = opisOferty.length ? opisOferty : (oferta.zdjecia ?? []).slice(0, 2);
+  // Z opisu tylko pierwsze zdjęcie (dalej bywają dorzucone zdjęcia innych rzeczy i kolaże).
+  const wzor = opisOferty.length ? opisOferty.slice(0, 1) : (oferta.zdjecia ?? []).slice(0, 2);
   if (wzor.map(plikZdjecia).some((z) => prod.has(z))) return true;
   return wspolneZdjecie(wzor, prodUrl);
 }
