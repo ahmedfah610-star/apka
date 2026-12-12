@@ -164,7 +164,7 @@ function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => voi
             onClick={async () => {
               setBusy(true);
               setInfo("Pobieram oferty z Allegro…");
-              const d = (await wyslij({ akcja: "podzial-podglad", produkt: p.id, osobno: true })) as { ok?: boolean; blad?: string } & Partial<Podglad>;
+              const d = (await wyslij({ akcja: "podzial-podglad", produkt: p.id })) as { ok?: boolean; blad?: string } & Partial<Podglad>;
               setBusy(false);
               if (d.ok && d.grupy) {
                 setPodglad({ grupy: d.grupy, glowna: d.glowna ?? 0, bezOferty: d.bezOferty ?? [], pominiete: d.pominiete ?? [] });
@@ -173,7 +173,7 @@ function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => voi
             }}
             className="rounded-lg bg-ink px-3 py-2 text-[13px] font-bold text-white disabled:opacity-50"
           >
-            Rozdziel — importuj z Allegro osobno
+            Rozdziel — importuj z Allegro
           </button>
           {info ? <span className="self-center text-[13px] font-semibold text-ink-2">{info}</span> : null}
         </div>
@@ -182,8 +182,8 @@ function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => voi
         <div className="mt-3 space-y-2 rounded-lg bg-szary/40 p-3 text-[13.5px]">
           <p className="font-semibold">
             {podglad.grupy.length > 1
-              ? `Każda z ${podglad.grupy.length} ofert Allegro będzie osobnym produktem — nazwa, kolor, zdjęcia, opis, cena i stan prosto z Allegro:`
-              : "Na Allegro jest tylko jedna oferta — zatwierdzenie wgra jej zdjęcia i opis z Allegro."}
+              ? `Na Allegro to ${podglad.grupy.length} różne rzeczy — każda będzie osobnym produktem (rozmiary tej samej rzeczy razem), z nazwą, kolorem, zdjęciami, opisem i stanem z Allegro:`
+              : "Na Allegro to jedna rzecz (to samo zdjęcie główne we wszystkich ofertach) — import wgra jej zdjęcia i opisy z Allegro."}
           </p>
           {podglad.grupy.map((g, i) => (
             <div key={g.oferty.join(",")} className="flex flex-wrap items-center gap-3 rounded-lg border border-linia bg-white p-2">
@@ -209,8 +209,8 @@ function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => voi
           ) : null}
           {podglad.bezOferty.length ? <p className="text-[12.5px] text-ink-2">Rozmiary bez oferty na Allegro ({podglad.bezOferty.join(", ")}) zostają w tym produkcie.</p> : null}
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" disabled={busy} onClick={() => wykonaj({ akcja: "podzial", produkt: p.id, osobno: true })} className="rounded-lg bg-ink px-4 py-2 font-bold text-white disabled:opacity-50">
-              {busy ? "Importuję z Allegro…" : podglad.grupy.length > 1 ? "Importuj osobno" : "Importuj z Allegro"}
+            <button type="button" disabled={busy} onClick={() => wykonaj({ akcja: "podzial", produkt: p.id })} className="rounded-lg bg-ink px-4 py-2 font-bold text-white disabled:opacity-50">
+              {busy ? "Importuję z Allegro…" : podglad.grupy.length > 1 ? "Importuj jako osobne produkty" : "Importuj z Allegro"}
             </button>
             <button type="button" onClick={() => setPodglad(null)} className="text-ink-2 underline">
               Anuluj
@@ -260,7 +260,7 @@ export default function DoSprawdzenia() {
           <h2 className="mb-1 text-[18px] font-bold">Możliwie pomieszane produkty ({d.pomieszane.length})</h2>
           <p className="mb-3 text-[13px] text-ink-2">
             Rozmiary tego samego produktu mają w opisach zupełnie różne zdjęcia. Często to po prostu osobne zdjęcia każdego rozmiaru (wtedy „OK”), ale bywa, że to różne rzeczy pod jednym
-            produktem (wtedy „Rozdziel” — każda oferta z Allegro staje się osobnym produktem).
+            produktem (wtedy „Rozdziel” — każda rzecz z Allegro staje się osobnym produktem, jej rozmiary razem).
           </p>
           <div className="flex flex-col gap-3">
             {d.pomieszane.length ? d.pomieszane.map((p) => <KartaPomieszanego key={p.id} p={p} onGotowe={() => usunProdukt(p.id)} />) : <p className="text-[14px] text-ink-2">✓ Nic do sprawdzenia.</p>}
