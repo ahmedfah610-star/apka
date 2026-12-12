@@ -63,6 +63,24 @@ export function EdytorProduktu({
   const [przeladuj, setPrzeladuj] = useState(0);
   // Potwierdzenie w samym panelu (bez okienka przeglądarki — Safari na iPhonie potrafi je blokować).
   const [opisAllegro, setOpisAllegro] = useState<{ etap: "start" | "pytanie" | "trwa" | "ok" | "blad"; tekst: string; szczegoly?: string[] }>({ etap: "start", tekst: "" });
+  // Kopia opisu sprzed ostatniego pobrania z Allegro (do przywrócenia jednym kliknięciem).
+  const [kopia, setKopia] = useState<{ czas: string } | null>(null);
+  useEffect(() => {
+    if (nowy || !produkt.id.startsWith("al-")) return;
+    fetch("/api/admin/allegro-opis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: produkt.id, akcja: "kopia" }) })
+      .then((r) => r.json())
+      .then((d) => setKopia(d?.kopia ?? null))
+      .catch(() => setKopia(null));
+  }, [nowy, produkt.id, przeladuj]);
+  async function przywrocKopie() {
+    setOpisAllegro({ etap: "trwa", tekst: "Przywracam poprzedni opis…" });
+    const res = await fetch("/api/admin/allegro-opis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: produkt.id, akcja: "przywroc" }) }).catch(() => null);
+    const d = (await res?.json().catch(() => ({}))) as { ok?: boolean; blad?: string } | undefined;
+    if (!d?.ok) return setOpisAllegro({ etap: "blad", tekst: d?.blad || "Nie udało się przywrócić opisu." });
+    setOpisAllegro({ etap: "ok", tekst: "✓ Przywrócono poprzedni opis. Ten pobrany z Allegro jest teraz kopią — możesz wrócić do niego tym samym przyciskiem." });
+    setZmianaOpisu(false);
+    setPrzeladuj((n) => n + 1);
+  }
   async function pobierzOpisAllegro() {
     setOpisAllegro({ etap: "trwa", tekst: "Pobieram opis z Allegro…" });
     type Raport = { oferta: string; rozmiar: string | null; ok: boolean; blad?: string };
@@ -414,7 +432,7 @@ export function EdytorProduktu({
                   <div>
                     <p className="text-[13.5px] font-semibold text-ink">Pobrać aktualny opis z Allegro?</p>
                     <p className="mt-0.5 text-[12.5px] text-ink-2">
-                      Zastąpi opis w sklepie (główny i opisy rozmiarów), także poprawki opisu z panelu. Zdjęcia, stany i ceny bez zmian.
+                      Zastąpi opis w sklepie (główny i opisy rozmiarów), także poprawki opisu z panelu. Obecny opis zapiszemy jako kopię — przywrócisz go jednym kliknięciem. Zdjęcia, stany i ceny bez zmian.
                     </p>
                     <div className="mt-2 flex gap-2">
                       <button type="button" onClick={pobierzOpisAllegro} className="rounded-lg bg-ink px-3.5 py-2 text-[13.5px] font-bold text-white hover:bg-akcent">
@@ -436,6 +454,16 @@ export function EdytorProduktu({
                       {opisAllegro.etap === "trwa" ? "Pobieram…" : "↻ Pobierz opis z Allegro"}
                     </button>
                     <span className="text-[12.5px] text-ink-2">Zmieniłeś opis na Allegro? Pobierze go tutaj — zdjęcia, stany i ceny bez zmian.</span>
+                    {kopia ? (
+                      <button
+                        type="button"
+                        onClick={przywrocKopie}
+                        disabled={opisAllegro.etap === "trwa"}
+                        className="rounded-lg border-[1.5px] border-linia-2 bg-white px-3 py-1.5 text-[13px] font-bold text-ink hover:border-ink disabled:opacity-60"
+                      >
+                        ↶ Przywróć poprzedni opis ({new Date(kopia.czas).toLocaleString("pl-PL", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })})
+                      </button>
+                    ) : null}
                   </div>
                 )}
                 {opisAllegro.tekst ? (

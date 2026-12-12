@@ -1,6 +1,6 @@
 import { czyAdmin } from "@/lib/adminAuth";
 import { allegroSkonfigurowany, czyPolaczony } from "@/lib/allegro";
-import { pobierzOpisZAllegro } from "@/lib/allegroOpis";
+import { kopiaOpisu, pobierzOpisZAllegro, przywrocOpis } from "@/lib/allegroOpis";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { sbService, supabaseWlaczony } from "@/lib/supabase";
 import { slugProduktu } from "@/lib/adresProduktu";
@@ -15,14 +15,24 @@ export async function POST(req: Request) {
   if (!supabaseWlaczony()) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 501 });
   const sb = sbService();
   if (!sb) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 501 });
-  const { id } = (await req.json().catch(() => ({}))) as { id?: string };
+  const { id, akcja } = (await req.json().catch(() => ({}))) as { id?: string; akcja?: string };
   if (!id || typeof id !== "string" || id.length > 80) return Response.json({ ok: false, blad: "Brak produktu." }, { status: 400 });
+  const odswiez = async () => {
+    const { data: p } = await sb.from("produkty").select("id, nazwa, kolor").eq("id", id).maybeSingle();
+    odswiezPoZmianieStanu([id, ...(p ? [slugProduktu(p as { id: string; nazwa: string; kolor?: string | null })] : [])]);
+  };
+  // Kopia opisu sprzed ostatniego pobrania z Allegro: czy jest / przywróć.
+  if (akcja === "kopia") return Response.json({ ok: true, kopia: await kopiaOpisu(sb, id) });
+  if (akcja === "przywroc") {
+    const r = await przywrocOpis(sb, id);
+    if (r.ok) await odswiez();
+    return Response.json(r, { status: r.ok ? 200 : 400 });
+  }
   if (!allegroSkonfigurowany() || !(await czyPolaczony())) {
     return Response.json({ ok: false, blad: "Sklep nie jest teraz połączony z Allegro — połącz ponownie w panelu (Allegro)." }, { status: 409 });
   }
   const wynik = await pobierzOpisZAllegro(sb, id);
   if (!wynik.ok) return Response.json(wynik, { status: 400 });
-  const { data: p } = await sb.from("produkty").select("id, nazwa, kolor").eq("id", id).maybeSingle();
-  odswiezPoZmianieStanu([id, ...(p ? [slugProduktu(p as { id: string; nazwa: string; kolor?: string | null })] : [])]);
+  await odswiez();
   return Response.json(wynik);
 }

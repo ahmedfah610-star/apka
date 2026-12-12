@@ -83,9 +83,11 @@ export async function pobierzOpisZAllegro(sb: Sb, produktId: string): Promise<Wy
     };
   }
 
-  const { data: istn } = await sb.from("produkty").select("opis_html, opis_rozmiary, poprawki").eq("id", produktId).maybeSingle();
+  const { data: istn } = await sb.from("produkty").select("opis, opis_html, opis_rozmiary, poprawki").eq("id", produktId).maybeSingle();
   const { zmiany, rozmiary, glowny } = polaczOpisy(istn ?? {}, pobrane);
   const zmienione = coSieZmienia(istn ?? {}, zmiany, rozmiary);
+  // Zanim nadpiszemy — kopia dotychczasowego opisu (panel: „Przywróć poprzedni opis”).
+  if (istn && zmienione.length) await zapiszKopie(sb, produktId, istn);
   const { error: e2 } = await sb.from("produkty").update(zmiany).eq("id", produktId);
   if (e2) return { ok: false, blad: e2.message, raport };
   return { ok: true, oferty: pobrane.length, rozmiary, glowny, bledy, zmienione, raport };
@@ -105,4 +107,49 @@ export function coSieZmienia(
   const noweR = (zmiany.opis_rozmiary as Record<string, string> | undefined) ?? {};
   for (const r of rozmiary) if (norm(noweR[r]) !== norm(istn.opis_rozmiary?.[r]) || r in popR) wynik.push(`rozmiar ${r}`);
   return wynik;
+}
+
+/* ---------- Kopia opisu sprzed pobrania z Allegro (jedna na produkt, nadpisywana) ---------- */
+
+export const kluczKopii = (id: string) => `opis_kopia:${id}`;
+type Stan = { opis?: string | null; opis_html?: string | null; opis_rozmiary?: Record<string, string> | null; poprawki?: Record<string, unknown> | null };
+export type KopiaOpisu = { opis: string | null; opis_html: string | null; opis_rozmiary: Record<string, string> | null; opisHtml?: unknown; opisRozmiary?: unknown };
+
+const doKopii = (s: Stan): KopiaOpisu => ({
+  opis: s.opis ?? null,
+  opis_html: s.opis_html ?? null,
+  opis_rozmiary: s.opis_rozmiary ?? null,
+  ...(s.poprawki && "opisHtml" in s.poprawki ? { opisHtml: s.poprawki.opisHtml } : {}),
+  ...(s.poprawki && "opisRozmiary" in s.poprawki ? { opisRozmiary: s.poprawki.opisRozmiary } : {}),
+});
+
+async function zapiszKopie(sb: Sb, id: string, s: Stan) {
+  await sb.from("ustawienia").upsert({ klucz: kluczKopii(id), wartosc: doKopii(s), zaktualizowano: new Date().toISOString() });
+}
+
+export async function kopiaOpisu(sb: Sb, id: string): Promise<{ czas: string } | null> {
+  const { data } = await sb.from("ustawienia").select("zaktualizowano").eq("klucz", kluczKopii(id)).maybeSingle();
+  return data ? { czas: String(data.zaktualizowano) } : null;
+}
+
+/** Zmiany produktu przywracające kopię (czysta funkcja — testowalna). Poprawki opisu z panelu wracają, reszta poprawek bez zmian. */
+export function zmianyPrzywrocenia(k: KopiaOpisu, poprawki: Record<string, unknown> | null | undefined): Record<string, unknown> {
+  const pop: Record<string, unknown> = { ...(poprawki ?? {}) };
+  delete pop.opisHtml;
+  delete pop.opisRozmiary;
+  if (k.opisHtml !== undefined) pop.opisHtml = k.opisHtml;
+  if (k.opisRozmiary !== undefined) pop.opisRozmiary = k.opisRozmiary;
+  return { opis: k.opis, opis_html: k.opis_html, opis_rozmiary: k.opis_rozmiary, poprawki: Object.keys(pop).length ? pop : null };
+}
+
+/** Przywraca opis sprzed ostatniego pobrania z Allegro; obecny opis staje się kopią (można cofnąć cofnięcie). */
+export async function przywrocOpis(sb: Sb, id: string): Promise<{ ok: boolean; blad?: string }> {
+  const { data: k } = await sb.from("ustawienia").select("wartosc").eq("klucz", kluczKopii(id)).maybeSingle();
+  if (!k?.wartosc) return { ok: false, blad: "Brak zapisanej kopii opisu dla tego produktu." };
+  const { data: istn } = await sb.from("produkty").select("opis, opis_html, opis_rozmiary, poprawki").eq("id", id).maybeSingle();
+  if (!istn) return { ok: false, blad: "Nie ma takiego produktu." };
+  const { error } = await sb.from("produkty").update(zmianyPrzywrocenia(k.wartosc as KopiaOpisu, istn.poprawki)).eq("id", id);
+  if (error) return { ok: false, blad: error.message };
+  await zapiszKopie(sb, id, istn);
+  return { ok: true };
 }

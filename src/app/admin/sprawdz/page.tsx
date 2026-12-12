@@ -8,7 +8,7 @@ type Pomieszany = Prod & { zdjecia: string[]; grupy: { rozmiary: string[]; zdjec
 
 const mini = (u: string | null | undefined) => (u ? u.replace(/(https:\/\/a\.allegroimg\.com\/)(original|s\d+)\//, "$1s180/") : "");
 
-async function wyslij(body: Record<string, unknown>): Promise<{ ok?: boolean; blad?: string; produkt?: string; nowyId?: string }> {
+async function wyslij(body: Record<string, unknown>): Promise<{ ok?: boolean; blad?: string; produkt?: string; nowyId?: string; produkty?: string[]; opisy?: string[] }> {
   try {
     const r = await fetch("/api/admin/sprawdz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     return (await r.json().catch(() => ({}))) as { ok?: boolean; blad?: string };
@@ -86,6 +86,7 @@ type Podglad = { grupy: { kolor: string | null; rozmiary: string[]; oferty: stri
 
 function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => void }) {
   const [podglad, setPodglad] = useState<Podglad | null>(null);
+  const [wynik, setWynik] = useState<{ produkty: string[]; opisy: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState("");
 
@@ -94,9 +95,30 @@ function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => voi
     setInfo("");
     const d = await wyslij(body);
     setBusy(false);
-    if (d.ok) onGotowe();
+    // Po imporcie z Allegro — wynik (linki do produktów i które opisy się pobrały), potem „Gotowe”.
+    if (d.ok && d.produkty?.length) setWynik({ produkty: d.produkty, opisy: d.opisy ?? [] });
+    else if (d.ok) onGotowe();
     else setInfo(d.blad || "Nie udało się.");
   }
+  if (wynik)
+    return (
+      <div className="rounded-xl border border-linia bg-white p-4 text-[13.5px]">
+        <p className="mb-2 font-bold text-[oklch(45%_0.13_150)]">✓ Zaimportowano z Allegro — {wynik.produkty.length} {wynik.produkty.length === 1 ? "produkt" : "produkty"}:</p>
+        <ul className="mb-2 space-y-1">
+          {wynik.produkty.map((id, i) => (
+            <li key={id}>
+              <a href={`/produkty/${id}`} target="_blank" rel="noreferrer" className="font-semibold underline">
+                {id} ↗
+              </a>{" "}
+              <span className="text-ink-2">— {(wynik.opisy[i] ?? "").replace(`${id}: `, "")}</span>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={onGotowe} className="rounded-lg bg-ink px-3 py-1.5 text-[13px] font-bold text-white">
+          Gotowe
+        </button>
+      </div>
+    );
   return (
     <div className="rounded-xl border border-linia bg-white p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">

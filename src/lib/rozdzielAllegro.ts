@@ -219,7 +219,7 @@ export async function wykonajPodzial(sb: any, produktId: string, osobno = false)
   const opisy: string[] = [];
   for (const id of produkty) {
     const r = await pobierzOpisZAllegro(sb, id);
-    opisy.push(r.ok ? `${id}: opis pobrany (${r.rozmiary.join(", ") || "główny"})` : `${id}: ${r.blad}`);
+    opisy.push(r.ok ? `${id}: opis z Allegro pobrany (${r.rozmiary.length ? `rozm. ${r.rozmiary.join(", ")}` : "główny"})` : `${id}: opis — ${r.blad}`);
   }
   return { ok: true, produkty, opisy };
 }

@@ -13,10 +13,11 @@ vi.mock("@/lib/allegroImport", () => ({
   },
 }));
 
-const { coSieZmienia, polaczOpisy, pobierzOpisZAllegro } = await import("@/lib/allegroOpis");
+const { coSieZmienia, polaczOpisy, pobierzOpisZAllegro, zmianyPrzywrocenia } = await import("@/lib/allegroOpis");
 
 function bazaZ(oferty: { oferta_id: string; rozmiar: string | null }[], produkt: Record<string, unknown>) {
   const zapis: Record<string, unknown>[] = [];
+  const kopie: Record<string, unknown>[] = [];
   const sb = {
     from: (t: string) => {
       const q: Record<string, unknown> = {};
@@ -24,6 +25,7 @@ function bazaZ(oferty: { oferta_id: string; rozmiar: string | null }[], produkt:
       q.eq = () => q;
       q.limit = async () => ({ data: t === "allegro_oferty" ? oferty : null, error: null });
       q.maybeSingle = async () => ({ data: produkt, error: null });
+      q.upsert = async (w: Record<string, unknown>) => (kopie.push(w), { error: null });
       q.update = (z: Record<string, unknown>) => {
         zapis.push(z);
         return { eq: async () => ({ error: null }) };
@@ -31,7 +33,7 @@ function bazaZ(oferty: { oferta_id: string; rozmiar: string | null }[], produkt:
       return q;
     },
   };
-  return { sb, zapis };
+  return { sb, zapis, kopie };
 }
 
 describe("pobieranie opisu z Allegro", () => {
@@ -64,7 +66,7 @@ describe("pobieranie opisu z Allegro", () => {
   });
 
   it("całość: pobiera każdą powiązaną ofertę, zapisuje tylko kolumny opisu, zgłasza nieudane oferty", async () => {
-    const { sb, zapis } = bazaZ(
+    const { sb, zapis, kopie } = bazaZ(
       [{ oferta_id: "o62", rozmiar: "62" }, { oferta_id: "o68", rozmiar: "68" }, { oferta_id: "zla", rozmiar: "74" }],
       { opis_rozmiary: { "74": "stary74" }, poprawki: null },
     );
@@ -78,6 +80,18 @@ describe("pobieranie opisu z Allegro", () => {
     ]);
     expect(Object.keys(zapis[0]).sort()).toEqual(["opis", "opis_html", "opis_rozmiary"]);
     expect(zapis[0].opis_rozmiary).toEqual({ "62": "<p>NOWY 62</p>", "68": "<p>NOWY 68</p>", "74": "stary74" });
+    // przed nadpisaniem — kopia poprzedniego opisu
+    expect(kopie).toHaveLength(1);
+    expect(kopie[0]).toMatchObject({ klucz: "opis_kopia:al-m-x", wartosc: { opis_rozmiary: { "74": "stary74" } } });
+  });
+
+  it("przywrócenie kopii: opis i poprawki opisu z panelu wracają, poprawka nazwy zostaje", () => {
+    const z = zmianyPrzywrocenia(
+      { opis: "stary", opis_html: "<p>stary</p>", opis_rozmiary: { "62": "<p>s62</p>" }, opisHtml: "<p>mój opis</p>" },
+      { nazwa: "Moja nazwa" },
+    );
+    expect(z).toEqual({ opis: "stary", opis_html: "<p>stary</p>", opis_rozmiary: { "62": "<p>s62</p>" }, poprawki: { nazwa: "Moja nazwa", opisHtml: "<p>mój opis</p>" } });
+    expect(zmianyPrzywrocenia({ opis: null, opis_html: null, opis_rozmiary: null }, { opisHtml: "x" }).poprawki).toBeNull();
   });
 
   it("produkt bez powiązanych ofert — czytelny błąd, nic nie zapisuje", async () => {
