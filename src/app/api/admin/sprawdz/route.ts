@@ -60,6 +60,8 @@ export async function GET() {
       .reverse(); // najnowsze na górze
 
     const juzOk = new Set<string>(((ok.data?.wartosc as { ids?: string[] } | null)?.ids ?? []).map(String));
+    // Już rozdzielone (i nowe produkty z podziału) nie wracają na listę — decyzja jest zapamiętana.
+    const zrobione = await rozdzieloneId(sb);
     // Znalezione przy przeglądzie zdjęć (także te bez zdjęć w opisach rozmiarów) — zawsze na liście.
     const znane = new Set(ZNALEZIONE_PRZY_PRZEGLADZIE);
     const brakujace = ZNALEZIONE_PRZY_PRZEGLADZIE.filter((id) => !zOpisami.some((p) => p.id === id));
@@ -67,14 +69,14 @@ export async function GET() {
       ? ((await sb.from("produkty").select("id, nazwa, kolor, cena, rozmiary, zdjecia, opis_rozmiary").in("id", brakujace)).data ?? [])
       : [];
     const pomieszane = [...zOpisami, ...dodatkowe]
-      .filter((p) => !juzOk.has(String(p.id)))
+      .filter((p) => !juzOk.has(String(p.id)) && !zrobione.has(String(p.id)))
       .map((p) => ({ ...opis(p), zdjecie: (p.zdjecia ?? [])[0] ?? null, zdjecia: p.zdjecia ?? [], grupy: grupyZdjec(p.opis_rozmiary), przeglad: znane.has(String(p.id)) }))
       .filter((p) => p.przeglad || p.grupy.length >= 2)
       .filter((p) => (p.rozmiary ?? []).length >= 2)
       .sort((a, b) => Number(b.przeglad) - Number(a.przeglad));
 
     // Linki do wszystkich rozdzielonych produktów (widoczne w sklepie).
-    const rozdzielone = (await linkiProduktow(sb, [...(await rozdzieloneId(sb))])).filter((l) => !l.ukryty).sort((a, b) => a.nazwa.localeCompare(b.nazwa, "pl"));
+    const rozdzielone = (await linkiProduktow(sb, [...zrobione])).filter((l) => !l.ukryty).sort((a, b) => a.nazwa.localeCompare(b.nazwa, "pl"));
     return Response.json({ ok: true, oferty, pomieszane, rozdzielone }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return Response.json({ ok: false, blad: e instanceof Error ? e.message : "Błąd" }, { status: 500 });
