@@ -6,6 +6,7 @@ import { oczyscTekstOpisu } from "@/lib/opis";
 import { kluczScisly } from "@/lib/warianty";
 import { bezpiecznyHtml } from "@/lib/bezpiecznyHtml";
 import type { Kategoria, Produkt, Wiek } from "@/data/produkty";
+import { rozdzieloneId } from "@/lib/rozdzieloneProdukty";
 
 // Mapowanie ofert z Allegro na produkty sklepu. Wyciąga: nazwę, cenę, wszystkie
 // zdjęcia, pełny opis, rozmiary, kolor i stan (ilość sztuk). Zapis do Supabase
@@ -420,9 +421,13 @@ export async function scalProdukty(
   const przed = wszystkie.length;
   if (przed === 0) return { ok: true, przed: 0, po: 0 };
   const scalonyWiersz = (p: any) => String(p.id).startsWith("al-m-");
+  // Produkty rozdzielone ręcznie (pomieszane różne rzeczy) zostają bez zmian — gdyby weszły do
+  // grupowania, skleiłyby się z powrotem (ten sam tytuł, kolor i cena na Allegro).
+  const zamrozone = await rozdzieloneId(sb);
 
   const grupy = new Map<string, any[]>();
   for (const p of wszystkie) {
+    if (zamrozone.has(String(p.id))) continue;
     const key = kluczScalania(p);
     const arr = grupy.get(key);
     if (arr) arr.push(p);
@@ -473,6 +478,9 @@ export async function scalProdukty(
     const kanon = "al-m-" + hash36(key);
     const istniejace = stare.map((p) => String(p.id)).sort();
     let id = istniejace.includes(kanon) ? kanon : (istniejace[0] ?? kanon);
+    // Świeże oferty, które dałyby ID rozdzielonego produktu, nie nadpisują go (stany i tak
+    // przychodzą z synchronizacji przez allegro_oferty).
+    if (zamrozone.has(id)) continue;
     if (uzyteId.has(id)) id = kanon + "-" + uzyteId.size.toString(36);
     uzyteId.add(id);
     zbedneScalone.push(...istniejace.filter((x) => x !== id));

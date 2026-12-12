@@ -2,6 +2,7 @@ import { czyAdmin } from "@/lib/adminAuth";
 import { zrodloAllegro } from "@/lib/allegro";
 import { allegroSkonfigurowany, stanPolaczenia, rozpocznijDevice, sprawdzDevice, allegroGet } from "@/lib/allegro";
 import { bazaNazwy, czyDamski, importujStrone, przeklasyfikuj, scalProdukty } from "@/lib/allegroImport";
+import { wykonajNaprawy } from "@/lib/naprawyProduktow";
 import { ladnaNazwa } from "@/lib/nazwa";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { sbService } from "@/lib/supabase";
@@ -221,6 +222,14 @@ export async function POST(req: Request) {
     if (error) return Response.json({ ok: false, blad: error.message }, { status: 500 });
     odswiezPoZmianieStanu();
     return Response.json({ ok: true, usunieto: count ?? 0 });
+  }
+
+  // Rozdzielenie pomieszanych produktów (lib/naprawyProduktow) — bezpieczne do powtórzenia.
+  if (b.akcja === "naprawy") {
+    const sb = sbService();
+    if (!sb) return Response.json({ ok: false, blad: "Brak bazy" }, { status: 500 });
+    const wyniki = await wykonajNaprawy(sb);
+    return Response.json({ ok: wyniki.every((w) => w.ok), wyniki });
   }
 
   if (b.akcja === "scal") {

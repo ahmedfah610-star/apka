@@ -97,6 +97,29 @@ export default function AdminImport() {
     }
   }
 
+  async function naprawPomieszane() {
+    setBusy(true);
+    setKomunikat("Rozdzielam pomieszane produkty…");
+    setWynik(null);
+    try {
+      const r = await fetch("/api/admin/allegro", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ akcja: "naprawy" }) });
+      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; blad?: string; wyniki?: { ok: boolean; produkt: string; nowyId?: string; juzZrobione?: boolean; blad?: string }[] };
+      const w = d.wyniki ?? [];
+      const nowe = w.filter((x) => x.ok && !x.juzZrobione).length;
+      const zrobione = w.filter((x) => x.juzZrobione).length;
+      const bledy = w.filter((x) => !x.ok);
+      setKomunikat(
+        d.wyniki
+          ? `Rozdzielono: ${nowe}${zrobione ? ` · wcześniej zrobione: ${zrobione}` : ""}${bledy.length ? ` · błędy: ${bledy.map((x) => `${x.produkt}: ${x.blad}`).join("; ")}` : ""}`
+          : `Błąd: ${d.blad || "nie udało się"}`,
+      );
+    } catch {
+      setKomunikat("Błąd połączenia (można kliknąć jeszcze raz — powtórka niczego nie psuje).");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function poprawKategorie() {
     setBusy(true);
     setKomunikat("Przeliczanie kategorii…");
@@ -272,6 +295,9 @@ export default function AdminImport() {
                 </button>
                 <button onClick={poprawKategorie} disabled={busy} className="rounded-lg border border-linia-2 px-5 py-2.5 text-[13px] font-medium text-ink transition-colors hover:border-ink disabled:opacity-60">
                   Popraw kategorie
+                </button>
+                <button onClick={naprawPomieszane} disabled={busy} className="rounded-lg border border-linia-2 px-5 py-2.5 text-[13px] font-medium text-ink transition-colors hover:border-ink disabled:opacity-60">
+                  Napraw pomieszane produkty (kamizelki)
                 </button>
                 {/* Operacje kasujące — schowane, żeby nie kliknąć ich przypadkiem (zwłaszcza na telefonie). */}
                 <details className="w-full">
