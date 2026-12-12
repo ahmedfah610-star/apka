@@ -3,7 +3,7 @@ import { sbService } from "@/lib/supabase";
 import { nazwaBezRozmiarow } from "@/lib/allegroImport";
 import { ladnaNazwa } from "@/lib/nazwa";
 import { decyzjaInny, decyzjaTenSam } from "@/lib/allegroNowe";
-import { grupyZdjec, listaDoSprawdzenia } from "@/lib/watpliwe";
+import { grupyZdjec, listaDoSprawdzenia, usunZeSprawdzenia } from "@/lib/watpliwe";
 import { odlaczRozmiary } from "@/lib/rozdzielanie";
 import { propozycjaPodzialu, wykonajPodzial } from "@/lib/rozdzielAllegro";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
@@ -41,12 +41,21 @@ export async function GET() {
   const sb = sbService();
   if (!sb) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 503 });
   try {
-    const [wpisy, produkty, zOpisami, ok] = await Promise.all([
+    const [wszystkieWpisy, produkty, zOpisami, ok] = await Promise.all([
       listaDoSprawdzenia(sb),
       wszystkie(sb, "id, nazwa, kolor, cena, rozmiary, zdjecie, ukryty"),
       wszystkie(sb, "id, nazwa, kolor, cena, rozmiary, zdjecia, opis_rozmiary", (q) => q.not("opis_rozmiary", "is", null).eq("ukryty", false)),
       sb.from("ustawienia").select("wartosc").eq("klucz", KLUCZ_OK).maybeSingle(),
     ]);
+    // Oferta już przypisana do produktu (decyzja, podział, scalenie) — znika z kolejki na stałe.
+    const przypisane = new Set<string>();
+    const idOfert = wszystkieWpisy.map((w) => w.oferta);
+    for (let i = 0; i < idOfert.length; i += 200) {
+      const { data } = await sb.from("allegro_oferty").select("oferta_id").in("oferta_id", idOfert.slice(i, i + 200)).not("produkt_id", "is", null);
+      for (const r of (data ?? []) as { oferta_id: string }[]) przypisane.add(String(r.oferta_id));
+    }
+    if (przypisane.size) await usunZeSprawdzenia(sb, [...przypisane]);
+    const wpisy = wszystkieWpisy.filter((w) => !przypisane.has(w.oferta));
     const poId = new Map(produkty.map((p) => [String(p.id), p]));
     const poNazwie = new Map<string, any[]>();
     for (const p of produkty) poNazwie.set(norm(p.nazwa), [...(poNazwie.get(norm(p.nazwa)) ?? []), p]);
