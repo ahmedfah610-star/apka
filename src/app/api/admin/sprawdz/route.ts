@@ -5,6 +5,7 @@ import { ladnaNazwa } from "@/lib/nazwa";
 import { decyzjaInny, decyzjaTenSam } from "@/lib/allegroNowe";
 import { grupyZdjec, listaDoSprawdzenia } from "@/lib/watpliwe";
 import { odlaczRozmiary } from "@/lib/rozdzielanie";
+import { propozycjaPodzialu, wykonajPodzial } from "@/lib/rozdzielAllegro";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { ZNALEZIONE_PRZY_PRZEGLADZIE } from "@/lib/naprawyProduktow";
 
@@ -97,6 +98,16 @@ export async function POST(req: Request) {
       const nazwa = tekst(b.nazwa, 150);
       if (!nazwa) return Response.json({ ok: false, blad: "Wpisz nazwę nowego produktu." }, { status: 400 });
       const r = await odlaczRozmiary(sb, { produkt: tekst(b.produkt, 80), rozmiary, nazwa, kolor: tekst(b.kolor, 60) || undefined, zdjecia });
+      if (r.ok) odswiezPoZmianieStanu();
+      return Response.json(r, { status: r.ok ? 200 : 400 });
+    }
+    // „Rozdziel według Allegro”: podgląd grup (oferty → kolor, zdjęcia, rozmiary), potem wykonanie.
+    if (b.akcja === "podzial-podglad") {
+      const r = await propozycjaPodzialu(sb, tekst(b.produkt, 80));
+      return Response.json(r, { status: r.ok ? 200 : 400 });
+    }
+    if (b.akcja === "podzial") {
+      const r = await wykonajPodzial(sb, tekst(b.produkt, 80));
       if (r.ok) odswiezPoZmianieStanu();
       return Response.json(r, { status: r.ok ? 200 : 400 });
     }

@@ -144,7 +144,7 @@ export default function AdminImport() {
                   Do sprawdzenia — nowe oferty i pomieszane produkty →
                 </a>
                 <button onClick={naprawPomieszane} disabled={busy} className="rounded-lg border border-linia-2 px-5 py-2.5 text-[13px] font-medium text-ink transition-colors hover:border-ink disabled:opacity-60">
-                  Napraw pomieszane kamizelki (jednorazowo)
+                  Napraw pomieszane produkty — kamizelki i sweter (jednorazowo)
                 </button>
                 {/* Po dodaniu uprawnień aplikacji na apps.developer.allegro.pl (np. oceny, profil) trzeba pobrać
                     nowy klucz — bez tego Allegro odpowiada 403. Produkty i powiązania zostają bez zmian. */}

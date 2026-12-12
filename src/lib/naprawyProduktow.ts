@@ -1,5 +1,7 @@
 import { odlaczRozmiary, type Odlaczenie, type WynikOdlaczenia } from "@/lib/rozdzielanie";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
+import { wykonajPodzial } from "@/lib/rozdzielAllegro";
+import { rozdzieloneId } from "@/lib/rozdzieloneProdukty";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -48,9 +50,23 @@ export const ZNALEZIONE_PRZY_PRZEGLADZIE = [
   "al-m-1akgkv", "al-m-i49ju7", "al-m-l4uv8p",
 ];
 
+/** Rozdzielane automatycznie według danych z Allegro (kolor i zdjęcia każdej oferty) + świeże opisy. */
+export const PODZIAL_WEDLUG_ALLEGRO = [
+  "al-m-i49ju7", // sweter męski półgolf z zamkiem: czarny i morski pod jednym produktem (kolor „inny”)
+];
+
 export async function wykonajNaprawy(sb: any): Promise<WynikOdlaczenia[]> {
   const wyniki: WynikOdlaczenia[] = [];
   for (const n of NAPRAWY) wyniki.push(await odlaczRozmiary(sb, n));
+  const zrobione = await rozdzieloneId(sb);
+  for (const id of PODZIAL_WEDLUG_ALLEGRO) {
+    if (zrobione.has(id)) {
+      wyniki.push({ ok: true, produkt: id, juzZrobione: true });
+      continue;
+    }
+    const r = await wykonajPodzial(sb, id);
+    wyniki.push({ ok: r.ok, produkt: id, nowyId: r.produkty?.slice(1).join(", "), blad: r.blad });
+  }
   if (wyniki.some((w) => w.ok && !w.juzZrobione)) odswiezPoZmianieStanu();
   return wyniki;
 }

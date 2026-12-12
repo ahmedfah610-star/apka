@@ -82,8 +82,11 @@ function KartaOferty({ o, onGotowe }: { o: Oferta; onGotowe: () => void }) {
   );
 }
 
+type Podglad = { grupy: { kolor: string | null; rozmiary: string[]; oferty: string[]; zdjecia: string[] }[]; glowna: number; bezOferty: string[] };
+
 function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => void }) {
   const [rozdziel, setRozdziel] = useState(false);
+  const [podglad, setPodglad] = useState<Podglad | null>(null);
   const [rozmiary, setRozmiary] = useState<string[]>([]);
   const [zdjecia, setZdjecia] = useState<string[]>([]);
   const [nazwa, setNazwa] = useState(p.nazwa);
@@ -137,11 +140,66 @@ function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => voi
           <button type="button" disabled={busy} onClick={() => wykonaj({ akcja: "ok", produkt: p.id })} className="rounded-lg border-[1.5px] border-ink px-3 py-2 text-[13px] font-bold disabled:opacity-50">
             To jedna rzecz — OK
           </button>
-          <button type="button" onClick={() => setRozdziel(true)} className="rounded-lg bg-ink px-3 py-2 text-[13px] font-bold text-white">
-            Rozdziel…
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setInfo("Pobieram oferty z Allegro…");
+              const d = (await wyslij({ akcja: "podzial-podglad", produkt: p.id })) as { ok?: boolean; blad?: string } & Partial<Podglad>;
+              setBusy(false);
+              if (d.ok && d.grupy) {
+                setPodglad({ grupy: d.grupy, glowna: d.glowna ?? 0, bezOferty: d.bezOferty ?? [] });
+                setInfo("");
+              } else setInfo(d.blad || "Nie udało się pobrać ofert.");
+            }}
+            className="rounded-lg bg-ink px-3 py-2 text-[13px] font-bold text-white disabled:opacity-50"
+          >
+            Rozdziel według Allegro
           </button>
+          <button type="button" onClick={() => setRozdziel(true)} className="rounded-lg border border-linia-2 px-3 py-2 text-[13px] font-semibold">
+            Rozdziel ręcznie…
+          </button>
+          {info && !podglad ? <span className="self-center text-[13px] font-semibold text-ink-2">{info}</span> : null}
         </div>
-      ) : (
+      ) : null}
+      {podglad && !rozdziel ? (
+        <div className="mt-3 space-y-2 rounded-lg bg-szary/40 p-3 text-[13.5px]">
+          <p className="font-semibold">
+            {podglad.grupy.length > 1
+              ? `Allegro: ${podglad.grupy.length} różne rzeczy — każda będzie osobnym produktem ze swoimi zdjęciami i opisem z Allegro:`
+              : "Allegro: wszystkie oferty to ta sama rzecz — zatwierdzenie tylko wgra aktualne opisy z Allegro."}
+          </p>
+          {podglad.grupy.map((g, i) => (
+            <div key={g.oferty.join(",")} className="flex flex-wrap items-center gap-3 rounded-lg border border-linia bg-white p-2">
+              <div className="flex gap-1">
+                {g.zdjecia.slice(0, 4).map((z) => (
+                  <Zdj key={z} u={z} h={72} />
+                ))}
+              </div>
+              <div className="text-[13px]">
+                <p className="font-bold">
+                  {i === podglad.glowna ? "Zostaje w tym produkcie" : "Nowy produkt"} · kolor: {g.kolor ?? "—"}
+                </p>
+                <p className="text-ink-2">
+                  rozm. {g.rozmiary.join(", ") || "—"} · {g.oferty.length} {g.oferty.length === 1 ? "oferta" : "oferty"}
+                </p>
+              </div>
+            </div>
+          ))}
+          {podglad.bezOferty.length ? <p className="text-[12.5px] text-ink-2">Rozmiary bez oferty na Allegro ({podglad.bezOferty.join(", ")}) zostają w tym produkcie.</p> : null}
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" disabled={busy} onClick={() => wykonaj({ akcja: "podzial", produkt: p.id })} className="rounded-lg bg-ink px-4 py-2 font-bold text-white disabled:opacity-50">
+              {busy ? "Dzielę i pobieram opisy…" : podglad.grupy.length > 1 ? "Zatwierdź podział" : "Wgraj opisy z Allegro"}
+            </button>
+            <button type="button" onClick={() => setPodglad(null)} className="text-ink-2 underline">
+              Anuluj
+            </button>
+            {info ? <span className="font-semibold text-cena">{info}</span> : null}
+          </div>
+        </div>
+      ) : null}
+      {rozdziel ? (
         <div className="mt-3 space-y-3 rounded-lg bg-szary/40 p-3 text-[13.5px]">
           <div>
             <p className="mb-1 font-semibold">1. Które rozmiary to INNA rzecz (przejdą do nowego produktu)?</p>
@@ -191,7 +249,7 @@ function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => voi
           </div>
           <p className="text-[12px] text-ink-2">Oferty Allegro tych rozmiarów zostaną przepięte do nowego produktu — stany dalej synchronizują się same, a import ich nie sklei z powrotem.</p>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
