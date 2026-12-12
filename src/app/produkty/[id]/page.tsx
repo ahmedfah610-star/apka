@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { WidokProduktu } from "@/components/WidokProduktu";
 import { KATEGORIE_LABEL, opisProduktu, type Produkt } from "@/data/produkty";
-import { katalogWidoczny, znajdzProduktDb } from "@/lib/produktyDb";
+import { katalogWidoczny, produktyPelneDb, znajdzProduktDb } from "@/lib/produktyDb";
+import { kluczWariantu } from "@/lib/warianty";
 import { pobierzOpinie, agregat, type Opinia } from "@/lib/opinieDb";
 import { najtanszaDostawa } from "@/lib/dostawa";
 import { pobierzDostawe } from "@/lib/dostawaDb";
@@ -129,12 +130,15 @@ export default async function StronaProduktu({ params }: { params: { id: string 
 
   if (!p) notFound(); // prawidłowy status 404 (bez soft-404) + nasza strona 404
 
-  const [opinie, dostawa] = await Promise.all([pobierzOpinie(p.id), pobierzDostawe()]);
+  // Inne kolory tego modelu — pełne (z opisem), żeby opis zmieniał się razem z wybranym kolorem.
+  const klucz = kluczWariantu({ ...p, rodzina: wszystkie.find((x) => x.id === p.id)?.rodzina ?? p.rodzina });
+  const idsRodziny = wszystkie.filter((x) => x.id !== p.id && kluczWariantu(x) === klucz).map((x) => x.id);
+  const [opinie, dostawa, rodzinaPelna] = await Promise.all([pobierzOpinie(p.id), pobierzDostawe(), produktyPelneDb(idsRodziny)]);
 
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(daneProduktu(p, opinie, najtanszaDostawa(dostawa)))} />
-      <WidokProduktu produkt={p} wszystkie={wszystkie} />
+      <WidokProduktu produkt={p} wszystkie={wszystkie} rodzinaPelna={rodzinaPelna} />
     </>
   );
 }

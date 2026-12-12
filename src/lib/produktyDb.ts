@@ -235,6 +235,20 @@ export async function opisyRozmiarowTekst(): Promise<Map<string, Record<string, 
   return wynik;
 }
 
+/** Pełne produkty (z opisami) po id — inne kolory tego samego modelu na stronie produktu. */
+export async function produktyPelneDb(ids: string[]): Promise<Produkt[]> {
+  const unikalne = [...new Set(ids.map(String).filter(Boolean))].slice(0, 12);
+  if (!unikalne.length) return [];
+  if (supabaseWlaczony()) {
+    const sb = sbService() ?? sbAnon();
+    if (sb) {
+      const { data, error } = await sb.from("produkty").select("*").in("id", unikalne).eq("ukryty", false);
+      if (!error && data) return data.map(zRzedu);
+    }
+  }
+  return PRODUKTY.filter((p) => !p.ukryty && unikalne.includes(p.id));
+}
+
 export async function znajdzProduktDb(id: string): Promise<Produkt | null> {
   if (supabaseWlaczony()) {
     const sb = sbService() ?? sbAnon();

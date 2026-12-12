@@ -5,7 +5,7 @@ import { KartaProduktu } from "@/components/KartaProduktu";
 import { PanelZakupu } from "@/components/PanelZakupu";
 import { OstatnioOgladane } from "@/components/OstatnioOgladane";
 import { Opinie } from "@/components/Opinie";
-import { OpisRozmiarowy } from "@/components/OpisRozmiarowy";
+import { OpisWariantu, type OpisGotowy } from "@/components/OpisWariantu";
 import { Stopka } from "@/components/Stopka";
 import { KATEGORIE_LABEL, opisProduktu, type Produkt } from "@/data/produkty";
 import { kluczWariantu, zwinWarianty } from "@/lib/warianty";
@@ -14,15 +14,31 @@ import { zdjecie } from "@/lib/zdjecia";
 import { OPIS_KLASA } from "@/lib/opisStyl";
 
 
-export function WidokProduktu({ produkt, wszystkie }: { produkt: Produkt; wszystkie: Produkt[] }) {
+/** Opis produktu przygotowany na serwerze (zdjęcia z galerii, niższe nagłówki). */
+function opisGotowy(x: Produkt): OpisGotowy {
+  // Galeria zastąpiona w panelu własnymi zdjęciami → te same zdjęcia w opisie (zamiast starych z Allegro).
+  const zGalerii = (h: string | null | undefined) => zdjeciaOpisuZGalerii(h, x.zdjecia?.length ? x.zdjecia : [x.zdjecie], (u) => zdjecie(u, "s1024"));
+  if (x.opisRozmiary && Object.keys(x.opisRozmiary).length)
+    return {
+      rodzaj: "rozmiary",
+      opisy: Object.fromEntries(Object.entries(x.opisRozmiary).map(([r, h]) => [r, nizszeNaglowki(zGalerii(h)) ?? ""])),
+      rozmiary: x.rozmiary ?? [],
+      domyslny: nizszeNaglowki(zGalerii(x.opisHtml)),
+    };
+  if (x.opisHtml) return { rodzaj: "html", html: nizszeNaglowki(zGalerii(x.opisHtml)) ?? "" };
+  return { rodzaj: "tekst", tekst: opisProduktu(x) };
+}
+
+export function WidokProduktu({ produkt, wszystkie, rodzinaPelna = [] }: { produkt: Produkt; wszystkie: Produkt[]; rodzinaPelna?: Produkt[] }) {
   // Klucz rodziny z katalogu (liczony dla całości) — ten sam, co na liście. Produkt z bazy
   // czytany osobno nie zna swojej rodziny, więc przenosimy ją z wpisu w katalogu.
   const p: Produkt = { ...produkt, rodzina: wszystkie.find((x) => x.id === produkt.id)?.rodzina ?? produkt.rodzina };
   const kluczTego = kluczWariantu(p);
-  // Galeria zastąpiona w panelu własnymi zdjęciami → te same zdjęcia w opisie (zamiast starych z Allegro).
-  const opisZGalerii = (h: string | null | undefined) => zdjeciaOpisuZGalerii(h, p.zdjecia?.length ? p.zdjecia : [p.zdjecie], (u) => zdjecie(u, "s1024"));
-  // Rodzina wariantów koloru (ten sam model) — bieżący produkt zawsze w środku.
-  const rodzina = [p, ...wszystkie.filter((x) => x.id !== p.id && kluczWariantu(x) === kluczTego)];
+  // Rodzina wariantów koloru (ten sam model) — bieżący produkt zawsze w środku; inne kolory pełne (z opisem), gdy są.
+  const pelne = new Map(rodzinaPelna.map((x) => [x.id, x]));
+  const rodzina = [p, ...wszystkie.filter((x) => x.id !== p.id && kluczWariantu(x) === kluczTego).map((x) => (pelne.has(x.id) ? { ...pelne.get(x.id)!, rodzina: x.rodzina } : x))];
+  // Opis każdego koloru gotowy do pokazania (przełącza się razem z kolorem w panelu zakupu).
+  const opisy: Record<string, OpisGotowy> = Object.fromEntries(rodzina.filter((x) => x.id === p.id || pelne.has(x.id)).map((x) => [x.id, opisGotowy(x)]));
   const podobne = zwinWarianty(wszystkie.filter((x) => x.kategoria === p.kategoria && kluczWariantu(x) !== kluczTego))
     .map((z) => z.produkt)
     .slice(0, 4);
@@ -53,18 +69,7 @@ export function WidokProduktu({ produkt, wszystkie }: { produkt: Produkt; wszyst
       <section className="border-t border-linia px-4 py-8 md:px-12 md:py-14">
         <div className="mx-auto max-w-3xl">
           <h2 className="mb-4 text-[20px] font-extrabold tracking-tight md:mb-6 md:text-[22px]">Opis produktu</h2>
-          {p.opisRozmiary && Object.keys(p.opisRozmiary).length ? (
-            <OpisRozmiarowy
-              opisy={Object.fromEntries(Object.entries(p.opisRozmiary).map(([r, h]) => [r, nizszeNaglowki(opisZGalerii(h)) ?? ""]))}
-              rozmiary={p.rozmiary ?? []}
-              domyslny={nizszeNaglowki(opisZGalerii(p.opisHtml))}
-              klasa={OPIS_KLASA}
-            />
-          ) : p.opisHtml ? (
-            <div className={OPIS_KLASA} dangerouslySetInnerHTML={{ __html: nizszeNaglowki(opisZGalerii(p.opisHtml)) ?? "" }} />
-          ) : (
-            <p className="text-[15px] leading-relaxed text-ink-2">{opisProduktu(p)}</p>
-          )}
+          <OpisWariantu opisy={opisy} startId={p.id} klasa={OPIS_KLASA} />
           <InformacjeSprzedajacego />
         </div>
       </section>

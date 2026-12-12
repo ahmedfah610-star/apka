@@ -16,6 +16,7 @@ import { cenaPrzedObnizka } from "@/lib/obnizka";
 import { etykietaStanu } from "@/lib/dostepnosc";
 import { wariantyKoloru } from "@/lib/warianty";
 import { EdycjaProduktu } from "@/components/TrybAdmina";
+import { ZDARZENIE_WARIANTU } from "@/components/OpisWariantu";
 
 const CECHY: Record<string, string[]> = {
   dziewczynki: ["Miękka, przyjazna skórze tkanina", "Wygodny krój na co dzień", "Łatwe pranie w 30°C"],
@@ -41,6 +42,11 @@ export function PanelZakupu({ warianty, startId }: { warianty: Produkt[]; startI
     }
   }, [aktywnyId, startId, warianty]);
 
+  // Opis pod panelem przełącza się razem z kolorem.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(ZDARZENIE_WARIANTU, { detail: { id: aktywnyId } }));
+  }, [aktywnyId]);
+
   // GA4: obejrzenie produktu (także po zmianie koloru — to inny wariant/oferta).
   useEffect(() => {
     pomiarProduktu("view_item", pozycjaPomiaru(p));
@@ -64,7 +70,7 @@ export function PanelZakupu({ warianty, startId }: { warianty: Produkt[]; startI
 
       <div className="flex flex-col px-4 md:px-0">
         {/* key = przy zmianie koloru edytujemy wybrany wariant */}
-        <EdycjaProduktu key={p.id} produkt={p} wariant="strona" />
+        <EdycjaProduktu key={`edycja-${p.id}`} produkt={p} wariant="strona" />
         <p className="mb-1.5 text-[12px] uppercase tracking-wide text-ink-2 md:mb-2 md:text-[13px]">
           {KATEGORIE_LABEL[p.kategoria]} · {p.wiekLabel}
           {p.kolor ? <span> · {p.kolor}</span> : null}
@@ -133,7 +139,7 @@ export function PanelZakupu({ warianty, startId }: { warianty: Produkt[]; startI
         ) : null}
 
         {/* key = świeży stan wyboru rozmiaru przy zmianie koloru */}
-        <DodajDoKoszyka key={p.id} produkt={p} onZmianaRozmiaru={setWybranyRozmiar} />
+        <DodajDoKoszyka key={`koszyk-${p.id}`} produkt={p} onZmianaRozmiaru={setWybranyRozmiar} />
         <ZapytajDoradce nazwa={p.nazwa} />
 
         <ul className="mt-2 flex flex-col gap-2 border-t border-linia pt-5 md:mt-6 md:pt-6">
