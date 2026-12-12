@@ -39,8 +39,9 @@ export const PROMOCJE: Promocja[] = [
 /** Kod przeprosinowy w mailach o braku towaru (panel → zamówienie → „Brak towaru”). */
 export const KOD_PRZEPROSIN = "NADROBIMY10";
 
-/** Test: kod dodawany automatycznie po włożeniu czegoś do koszyka (null = wyłączone). */
-export const KOD_AUTOMATYCZNY: string | null = "ZIMA5";
+/** Kod dodawany automatycznie po włożeniu czegoś do koszyka (null = wyłączone).
+ *  Wyłączone 12.12.2026: ZIMA5 działa tylko po ręcznym wpisaniu i nie jest nigdzie pokazywany. */
+export const KOD_AUTOMATYCZNY: string | null = null;
 
 /** Promocja reklamowana w sklepie (pasek, baner, karty) — pierwsza widoczna; null = żadnej nie pokazujemy. */
 export const PROMOCJA: Promocja | null = PROMOCJE.find((p) => p.widoczna) ?? null;
