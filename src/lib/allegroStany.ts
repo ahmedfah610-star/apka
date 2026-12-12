@@ -5,6 +5,7 @@ import { powiadomOOdblokowaniu } from "@/lib/restock";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { BAZA_URL } from "@/lib/seo";
 import { sbService } from "@/lib/supabase";
+import { dodajDoSprawdzenia, pewneDopasowanie, zdjeciaDoPodgladu, zdjeciaProduktu, type WpisDoSprawdzenia } from "@/lib/watpliwe";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -180,13 +181,32 @@ export async function synchronizujStany(opcje: { zrodlo?: string; budzetMs?: num
     const koniecCzasu = start + (opcje.budzetMs ?? 25000);
     // Opis rozmiaru z oferty (wymiary) — nowy rozmiar na Allegro dostaje w sklepie swój opis, nie cudzy.
     const opisyOfert = new Map<string, { rozmiar: string; html: string }>();
+    const doSprawdzeniaWPanelu: Omit<WpisDoSprawdzenia, "czas">[] = [];
     const nowe = await poKolei(doSprawdzenia, 8, koniecCzasu, async (o): Promise<Powiazanie | null> => {
       try {
         const det = await szczegoly(o.id);
         const m = mapujOferte({ ...det, id: det?.id ?? o.id, name: det?.name ?? o.name });
         const klucz = kluczScalania(m.wiersz);
-        const produkt =
+        const pasujacy =
           wybierz(poKluczu.get(klucz), m.rozmiar) ?? wybierz(poNazwie.get(klucz.split("|").slice(0, 2).join("|")), m.rozmiar);
+        // Ten sam tytuł, kolor i cena to za mało — potrzebne wspólne zdjęcie. Inaczej oferta
+        // czeka w panelu „Do sprawdzenia” (a sklep nie dokleja jej do cudzego produktu).
+        let produkt = pasujacy;
+        if (pasujacy) {
+          const zp = await zdjeciaProduktu(sb, String(pasujacy.id));
+          if (!zp || !(await pewneDopasowanie(m.wiersz as any, zp))) {
+            produkt = null;
+            doSprawdzeniaWPanelu.push({
+              oferta: o.id,
+              nazwa: String(o.name ?? det?.name ?? ""),
+              rozmiar: m.rozmiar,
+              cena: Number(m.wiersz.cena) || null,
+              zdjecia: zdjeciaDoPodgladu(m.wiersz as any),
+              kandydaci: [String(pasujacy.id)],
+              powod: "ten sam tytuł, kolor i cena, ale inne zdjęcia — sprawdź, czy to ta sama rzecz",
+            });
+          }
+        }
         const html = m.rozmiar ? (m.wiersz.opis_rozmiary as Record<string, string> | null)?.[m.rozmiar] : undefined;
         if (m.rozmiar && html) opisyOfert.set(o.id, { rozmiar: m.rozmiar, html });
         return {
@@ -202,6 +222,7 @@ export async function synchronizujStany(opcje: { zrodlo?: string; budzetMs?: num
       }
     });
     const udane = nowe.filter((x): x is Powiazanie => x !== null);
+    await dodajDoSprawdzenia(sb, doSprawdzeniaWPanelu).catch(() => undefined);
     for (let i = 0; i < udane.length; i += 200) {
       const { error } = await sb.from("allegro_oferty").upsert(udane.slice(i, i + 200), { onConflict: "oferta_id" });
       if (error) throw new Error(error.message);
@@ -326,8 +347,12 @@ export async function synchronizujStany(opcje: { zrodlo?: string; budzetMs?: num
       .filter((p) => p.produkt_id && aktywne.has(p.oferta_id))
       .map((p) => ({ ...p, ostatni_stan: Math.max(0, Math.floor(Number(aktywne.get(p.oferta_id)!.stock?.available) || 0)) }))
       .filter((p) => p.ostatni_stan !== powiazania.get(p.oferta_id)?.ostatni_stan);
-    for (let i = 0; i < widziane.length; i += 500) {
-      await sb.from("allegro_oferty").upsert(widziane.slice(i, i + 500), { onConflict: "oferta_id" });
+    // Tylko ilość (nie cały wiersz z pamięci) — powiązanie zmienione w panelu w trakcie
+    // synchronizacji (np. rozdzielony produkt) nie może zostać nadpisane starszą wersją.
+    for (let i = 0; i < widziane.length; i += 10) {
+      await Promise.all(
+        widziane.slice(i, i + 10).map((p) => sb.from("allegro_oferty").update({ ostatni_stan: p.ostatni_stan }).eq("oferta_id", p.oferta_id)),
+      );
     }
 
     if (raport.zmienione > 0) odswiezPoZmianieStanu(zmienioneId);

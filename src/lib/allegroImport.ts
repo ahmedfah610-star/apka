@@ -410,7 +410,8 @@ export async function scalProdukty(
   const sb = sbService();
   if (!sb) return { ok: false, przed: 0, po: 0, blad: "Brak bazy." };
 
-  const kolumny = "id, nazwa, kolor, cena, kategoria, rozmiary, stan_rozmiary, zdjecia, zdjecie, opis, opis_html, opis_rozmiary, badge, ukryty";
+  // oferta = id oferty Allegro świeżego wiersza (do zapisanych powiązań oferta → produkt).
+  const kolumny = "id, nazwa, kolor, cena, kategoria, rozmiary, stan_rozmiary, zdjecia, zdjecie, opis, opis_html, opis_rozmiary, badge, ukryty, oferta:allegro_surowe->>id";
   const wszystkie: any[] = [];
   for (let from = 0; from < 30000; from += 1000) {
     const { data, error } = await sb.from("produkty").select(kolumny).like("id", "al-%").order("id").range(from, from + 999);
@@ -424,11 +425,27 @@ export async function scalProdukty(
   // Produkty rozdzielone ręcznie (pomieszane różne rzeczy) zostają bez zmian — gdyby weszły do
   // grupowania, skleiłyby się z powrotem (ten sam tytuł, kolor i cena na Allegro).
   const zamrozone = await rozdzieloneId(sb);
+  // Zapisane powiązania oferta → produkt mają pierwszeństwo przed zgadywaniem po nazwie:
+  // oferta przypisana do produktu (synchronizacją, decyzją w panelu, rozdzieleniem) trafia
+  // do TEGO produktu, nawet gdy tytuł i cena są identyczne jak przy innej rzeczy.
+  const mapa = new Map<string, string>();
+  for (let od = 0; od < 50000; od += 1000) {
+    const { data, error } = await sb.from("allegro_oferty").select("oferta_id, produkt_id").not("produkt_id", "is", null).order("oferta_id").range(od, od + 999);
+    if (error) break; // bez powiązań — scalanie jak dawniej (po nazwie)
+    for (const r of data ?? []) mapa.set(String(r.oferta_id), String(r.produkt_id));
+    if ((data ?? []).length < 1000) break;
+  }
+  const zmapowane = new Set(mapa.values());
+  const kluczGrupy = (p: any): string => {
+    if (scalonyWiersz(p)) return zmapowane.has(String(p.id)) ? `map|${p.id}` : kluczScalania(p);
+    const cel = p.oferta ? mapa.get(String(p.oferta)) : undefined;
+    return cel ? `map|${cel}` : kluczScalania(p);
+  };
 
   const grupy = new Map<string, any[]>();
   for (const p of wszystkie) {
     if (zamrozone.has(String(p.id))) continue;
-    const key = kluczScalania(p);
+    const key = kluczGrupy(p);
     const arr = grupy.get(key);
     if (arr) arr.push(p);
     else grupy.set(key, [p]);
@@ -475,12 +492,15 @@ export async function scalProdukty(
     const zdjecia = [...zdj];
     // Stabilne ID: gdy grupa zawiera już scalony produkt (al-m-…), zachowaj jego ID.
     // Inaczej każda zmiana nazwy/opisu dawała nowy wiersz i nowy adres strony.
-    const kanon = "al-m-" + hash36(key);
+    const kanon = key.startsWith("map|") ? key.slice(4) : "al-m-" + hash36(key); // powiązany produkt zachowuje swoje ID
     const istniejace = stare.map((p) => String(p.id)).sort();
     let id = istniejace.includes(kanon) ? kanon : (istniejace[0] ?? kanon);
     // Świeże oferty, które dałyby ID rozdzielonego produktu, nie nadpisują go (stany i tak
     // przychodzą z synchronizacji przez allegro_oferty).
     if (zamrozone.has(id)) continue;
+    // Grupa „po nazwie” nie może nadpisać produktu, który ma własne powiązania z ofertami —
+    // takie oferty dopasuje później synchronizacja (z kontrolą zdjęć / do sprawdzenia w panelu).
+    if (!key.startsWith("map|") && zmapowane.has(id)) continue;
     if (uzyteId.has(id)) id = kanon + "-" + uzyteId.size.toString(36);
     uzyteId.add(id);
     zbedneScalone.push(...istniejace.filter((x) => x !== id));

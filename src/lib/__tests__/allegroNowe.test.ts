@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // Udawana baza (tylko to, czego używa allegroNowe) i udawane Allegro.
 type Wiersz = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-const baza: Record<string, Wiersz[]> = { produkty: [], allegro_oferty: [] };
+const baza: Record<string, Wiersz[]> = { produkty: [], allegro_oferty: [], ustawienia: [] };
 
 function zapytanie(tabela: string) {
   let wiersze = () => baza[tabela];
@@ -16,8 +16,9 @@ function zapytanie(tabela: string) {
   api.range = async () => ({ data: wynik(), error: null });
   api.maybeSingle = async () => ({ data: wynik()[0] ?? null, error: null });
   api.insert = async (w: Wiersz) => (baza[tabela].push({ ...w }), { error: null });
-  api.upsert = async (w: Wiersz, o: { onConflict: string }) => {
-    baza[tabela] = baza[tabela].filter((x) => x[o.onConflict] !== w[o.onConflict]).concat({ ...w });
+  api.upsert = async (w: Wiersz, o?: { onConflict: string }) => {
+    const k = o?.onConflict ?? (tabela === "ustawienia" ? "klucz" : "id");
+    baza[tabela] = baza[tabela].filter((x) => x[k] !== w[k]).concat({ ...w });
     wiersze = () => baza[tabela];
     return { error: null };
   };
@@ -31,7 +32,8 @@ function zapytanie(tabela: string) {
 }
 vi.mock("@/lib/supabase", () => ({ sbService: () => ({ from: zapytanie }) }));
 
-const oferta = (id: string, nazwa: string, rozmiar: string, sztuk: number, opis: string) => ({
+// Kolejne rozmiary jednego produktu mają wspólne zdjęcie (sprzedawca kopiuje ofertę: „wystaw podobną”).
+const oferta = (id: string, nazwa: string, rozmiar: string, sztuk: number, opis: string, zdjecie = `https://a.allegroimg.com/original/aa/${nazwa.replace(/\d+/g, "").trim()}.jpg`) => ({
   id,
   name: nazwa,
   sellingMode: { price: { amount: "29.99" } },
@@ -40,7 +42,7 @@ const oferta = (id: string, nazwa: string, rozmiar: string, sztuk: number, opis:
     { name: "Rozmiar", values: [rozmiar] },
     { name: "Kolor", values: ["niebieski"] },
   ],
-  images: [{ url: `https://a.allegroimg.com/${id}.jpg` }],
+  images: [{ url: zdjecie }, { url: `https://a.allegroimg.com/original/aa/${id}.jpg` }],
   description: { sections: [{ items: [{ type: "TEXT", content: `<p>${opis}</p>` }] }] },
 });
 const OFERTY: Record<string, unknown> = {
@@ -52,7 +54,9 @@ vi.mock("@/lib/allegroImport", async (orig) => ({
   ...(await orig<typeof import("@/lib/allegroImport")>()),
   szczegoly: async (id: string) => OFERTY[id],
 }));
-vi.mock("@/lib/allegroStany", () => ({ wszystkieAktywne: async () => [] }));
+vi.mock("@/lib/allegroStany", () => ({ wszystkieAktywne: async () => [], KLUCZ_RAPORTU: "allegro_stany" }));
+// Bez pobierania miniatur w testach: „to samo zdjęcie” tylko przy tym samym pliku.
+vi.mock("@/lib/odciskZdjecia", () => ({ wspolneZdjecie: async () => false }));
 // „Znów dostępne": zapamiętujemy wywołania zamiast wysyłać maile.
 const powiadomienia: { id: string; stareSr: unknown; noweSr: unknown }[] = [];
 vi.mock("@/lib/restock", () => ({
@@ -121,5 +125,37 @@ describe("pobierz nowe z Allegro", () => {
     expect(baza.produkty).toHaveLength(1);
     expect(baza.produkty[0].rozmiary).toEqual(["80", "104"]);
     expect(baza.produkty[0].kategoria).toBe("dziewczynki");
+  });
+
+  it("ten sam tytuł, kolor i cena, ale inne zdjęcia → do sprawdzenia, bez doklejania", async () => {
+    baza.produkty = [];
+    baza.allegro_oferty = [];
+    baza.ustawienia = [];
+    OFERTY["3001"] = oferta("3001", "Kamizelka sweterkowa 80", "80", 1, "Kamizelka", "https://a.allegroimg.com/original/aa/babelki.jpg");
+    OFERTY["3002"] = oferta("3002", "Kamizelka sweterkowa 92", "92", 1, "Kamizelka", "https://a.allegroimg.com/original/aa/warkocze.jpg");
+    const { pobierzPorcje, decyzjaInny, decyzjaTenSam } = await import("@/lib/allegroNowe");
+    const w = await pobierzPorcje(["3001", "3002"]);
+    expect(w.map((x) => x.wynik)).toEqual(["dodany", "do-sprawdzenia"]);
+    expect(baza.produkty).toHaveLength(1);
+    expect(baza.produkty[0].rozmiary).toEqual(["80"]);
+    const kolejka = baza.ustawienia.find((u) => u.klucz === "allegro_do_sprawdzenia")!.wartosc.wpisy;
+    expect(kolejka).toHaveLength(1);
+    expect(kolejka[0]).toMatchObject({ oferta: "3002", rozmiar: "92", kandydaci: [baza.produkty[0].id] });
+
+    // Decyzja „inny produkt”: osobny produkt, zapamiętany jako rozdzielony, kolejka pusta.
+    const d = await decyzjaInny("3002");
+    expect(d.ok).toBe(true);
+    expect(baza.produkty).toHaveLength(2);
+    expect(baza.produkty.find((p) => p.id === d.produkt)!.rozmiary).toEqual(["92"]);
+    expect(baza.allegro_oferty.find((o) => o.oferta_id === "3002")!.produkt_id).toBe(d.produkt);
+    expect(baza.ustawienia.find((u) => u.klucz === "allegro_do_sprawdzenia")!.wartosc.wpisy).toHaveLength(0);
+    expect(baza.ustawienia.find((u) => u.klucz === "rozdzielone_produkty")!.wartosc.ids).toContain(d.produkt);
+
+    // Decyzja „ten sam produkt” (np. błędnie oznaczona): dołącza rozmiar do wskazanego produktu.
+    OFERTY["3003"] = oferta("3003", "Kamizelka sweterkowa 98", "98", 2, "Kamizelka", "https://a.allegroimg.com/original/aa/inne.jpg");
+    const t = await decyzjaTenSam("3003", baza.produkty[0].id);
+    expect(t.ok).toBe(true);
+    expect(baza.produkty[0].rozmiary).toEqual(["80", "98"]);
+    expect(baza.produkty[0].stan_rozmiary["98"]).toBe(2);
   });
 });

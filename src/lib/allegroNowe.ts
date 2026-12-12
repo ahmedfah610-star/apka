@@ -5,6 +5,9 @@ import { porownajRozmiary } from "@/lib/rozmiary";
 import { sbService } from "@/lib/supabase";
 import { powiadomOOdblokowaniu } from "@/lib/restock";
 import { BAZA_URL } from "@/lib/seo";
+import { dodajDoSprawdzenia, pewneDopasowanie, usunZeSprawdzenia, zdjeciaDoPodgladu, zdjeciaProduktu, type WpisDoSprawdzenia } from "@/lib/watpliwe";
+import { dodajRozdzielone } from "@/lib/rozdzieloneProdukty";
+import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -95,6 +98,7 @@ export async function pobierzPorcje(
   }
 
   const wyniki: WynikOferty[] = [];
+  const doSprawdzenia: Omit<WpisDoSprawdzenia, "czas">[] = [];
   for (const { id, det, blad } of szczeg) {
     if (!det) {
       wyniki.push({ oferta: id, nazwa: "", wynik: "blad", info: blad });
@@ -132,13 +136,25 @@ export async function pobierzPorcje(
           rozmiar: m.rozmiar,
         });
       };
+      // Dopasowanie po tytule, kolorze i cenie potwierdzamy zdjęciem — bez wspólnego zdjęcia
+      // to może być inna rzecz o tym samym tytule (tak powstawały pomieszane kamizelki).
+      const wDoSprawdzenia = (kandydaci: string[], powod: string) => {
+        doSprawdzenia.push({ oferta: id, nazwa: nazwaOferty, rozmiar: m.rozmiar, cena: Number(w.cena) || null, zdjecia: zdjeciaDoPodgladu(w as any), kandydaci, powod });
+        wyniki.push({ oferta: id, nazwa: nazwaOferty, wynik: "do-sprawdzenia", rozmiar: m.rozmiar, info: powod });
+      };
+      const potwierdzony = async (pid: string) => {
+        const zp = await zdjeciaProduktu(sb, pid);
+        return !!zp && (await pewneDopasowanie(w as any, zp));
+      };
       if (dopasowany) {
-        await istniejacy(String(dopasowany.id));
+        if (await potwierdzony(String(dopasowany.id))) await istniejacy(String(dopasowany.id));
+        else wDoSprawdzenia([String(dopasowany.id)], "ten sam tytuł, kolor i cena, ale inne zdjęcia — sprawdź, czy to ta sama rzecz");
         continue;
       }
       if (zKlucza === "wiele" || zNazwy === "wiele") {
         // Kilka podobnych produktów — nie zgadujemy (mógłby powstać duplikat).
-        wyniki.push({ oferta: id, nazwa: nazwaOferty, wynik: "do-sprawdzenia", rozmiar: m.rozmiar, info: "kilka podobnych produktów w sklepie" });
+        const kand = [...(poKluczu.get(klucz) ?? []), ...(poNazwie.get(klucz.split("|").slice(0, 2).join("|")) ?? [])].map((p) => String(p.id));
+        wDoSprawdzenia([...new Set(kand)].slice(0, 6), "kilka podobnych produktów w sklepie — wybierz właściwy");
         continue;
       }
 
@@ -146,7 +162,8 @@ export async function pobierzPorcje(
       const idProduktu = "al-m-" + hash36(klucz);
       const { data: juz } = await sb.from("produkty").select("id").eq("id", idProduktu).maybeSingle();
       if (juz) {
-        await istniejacy(idProduktu);
+        if (await potwierdzony(idProduktu)) await istniejacy(idProduktu);
+        else wDoSprawdzenia([idProduktu], "ten sam tytuł, kolor i cena, ale inne zdjęcia — sprawdź, czy to ta sama rzecz");
         continue;
       }
       const nowy = {
@@ -184,7 +201,78 @@ export async function pobierzPorcje(
       wyniki.push({ oferta: id, nazwa: nazwaOferty, wynik: "blad", info: e instanceof Error ? e.message.slice(0, 160) : "błąd" });
     }
   }
+  await dodajDoSprawdzenia(sb, doSprawdzenia);
   return wyniki;
+}
+
+// ── Decyzje z panelu „Do sprawdzenia” ─────────────────────────────────────
+
+export type WynikDecyzji = { ok: boolean; produkt?: string; blad?: string };
+
+/** Oferta to TEN SAM produkt co `produktId`: powiązanie + brakujący rozmiar. */
+export async function decyzjaTenSam(ofertaId: string, produktId: string): Promise<WynikDecyzji> {
+  const sb = sbService();
+  if (!sb) return { ok: false, blad: "Brak bazy." };
+  const { data: p } = await sb.from("produkty").select("id").eq("id", produktId).maybeSingle();
+  if (!p) return { ok: false, blad: "Nie ma takiego produktu." };
+  const det = await szczegoly(ofertaId);
+  const m = mapujOferte({ ...det, id: det?.id ?? ofertaId, name: String(det?.name ?? "") });
+  const opisRozmiaru = m.rozmiar ? (m.wiersz.opis_rozmiary as Record<string, string> | null)?.[m.rozmiar] : undefined;
+  if (m.rozmiar && !(await maRozmiar(sb, produktId, m.rozmiar))) await dolozRozmiar(sb, produktId, m.rozmiar, m.sztuk, opisRozmiaru);
+  const { error } = await sb.from("allegro_oferty").upsert(
+    { oferta_id: ofertaId, produkt_id: produktId, rozmiar: m.rozmiar, nazwa: String(det?.name ?? "").slice(0, 200), sprawdzono: new Date().toISOString() },
+    { onConflict: "oferta_id" },
+  );
+  if (error) return { ok: false, blad: error.message };
+  await usunZeSprawdzenia(sb, [ofertaId]);
+  odswiezPoZmianieStanu([produktId]);
+  return { ok: true, produkt: produktId };
+}
+
+/** Oferta to INNY produkt (mimo tego samego tytułu): osobny produkt, zapamiętany jako rozdzielony. */
+export async function decyzjaInny(ofertaId: string): Promise<WynikDecyzji> {
+  const sb = sbService();
+  if (!sb) return { ok: false, blad: "Brak bazy." };
+  const det = await szczegoly(ofertaId);
+  const nazwaOferty = String(det?.name ?? "");
+  const m = mapujOferte({ ...det, id: det?.id ?? ofertaId, name: nazwaOferty });
+  const w = m.wiersz;
+  // Własne ID (nie z tytułu) — inaczej trafiłby do produktu-bliźniaka o tym samym tytule.
+  const id = "al-m-" + hash36(`oferta|${ofertaId}`);
+  const { data: juz } = await sb.from("produkty").select("id").eq("id", id).maybeSingle();
+  if (!juz) {
+    const { error } = await sb.from("produkty").insert({
+      id,
+      allegro_id: id.slice(3),
+      nazwa: ladnaNazwa(nazwaBezRozmiarow(String(w.nazwa ?? ""))) || String(w.nazwa ?? nazwaOferty),
+      cena: w.cena,
+      kategoria: w.kategoria,
+      wiek: w.wiek,
+      wiek_label: w.wiek_label,
+      badge: null,
+      rozmiary: w.rozmiary,
+      kolor: w.kolor,
+      zdjecie: w.zdjecie,
+      zdjecia: w.zdjecia,
+      opis: w.opis,
+      opis_html: w.opis_html,
+      opis_rozmiary: w.opis_rozmiary,
+      stan: w.stan,
+      stan_rozmiary: w.stan_rozmiary,
+      ukryty: false,
+      hue: w.hue,
+    });
+    if (error) return { ok: false, blad: error.message };
+  }
+  const { error } = await sb.from("allegro_oferty").upsert(
+    { oferta_id: ofertaId, produkt_id: id, rozmiar: m.rozmiar, nazwa: nazwaOferty.slice(0, 200), sprawdzono: new Date().toISOString() },
+    { onConflict: "oferta_id" },
+  );
+  if (error) return { ok: false, blad: error.message };
+  await dodajRozdzielone(sb, [id]);
+  await usunZeSprawdzenia(sb, [ofertaId]);
+  odswiezPoZmianieStanu([id]);
+  return { ok: true, produkt: id };
 }
 
 async function przeliczKategorie(sb: any, produktId: string, det: any): Promise<void> {

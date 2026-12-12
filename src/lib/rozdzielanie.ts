@@ -1,7 +1,7 @@
 import { hash36, kategoriaIWiek, WIEK_LABEL } from "@/lib/allegroImport";
 import { porownajRozmiary } from "@/lib/rozmiary";
 import type { Kategoria } from "@/data/produkty";
-import { KLUCZ_ROZDZIELONYCH, rozdzieloneId } from "@/lib/rozdzieloneProdukty";
+import { dodajRozdzielone } from "@/lib/rozdzieloneProdukty";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -33,11 +33,6 @@ const suma = (m: Record<string, number> | null) => Object.values(m ?? {}).reduce
 const plik = (u: string) => u.split("/").pop() ?? u;
 
 
-async function zapamietaj(sb: any, nowe: string[]): Promise<void> {
-  const ids = await rozdzieloneId(sb);
-  for (const id of nowe) ids.add(id);
-  await sb.from("ustawienia").upsert({ klucz: KLUCZ_ROZDZIELONYCH, wartosc: { ids: [...ids].sort() }, zaktualizowano: new Date().toISOString() });
-}
 
 export type WynikOdlaczenia = { ok: boolean; produkt: string; nowyId?: string; juzZrobione?: boolean; blad?: string };
 
@@ -111,6 +106,6 @@ export async function odlaczRozmiary(sb: any, o: Odlaczenie): Promise<WynikOdlac
   for (const r of rozmiary) {
     await sb.from("allegro_oferty").update({ produkt_id: nowyId }).eq("produkt_id", o.produkt).eq("rozmiar", r);
   }
-  await zapamietaj(sb, [o.produkt, nowyId]);
+  await dodajRozdzielone(sb, [o.produkt, nowyId]);
   return { ok: true, produkt: o.produkt, nowyId };
 }

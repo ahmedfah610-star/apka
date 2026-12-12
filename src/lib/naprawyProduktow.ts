@@ -34,6 +34,20 @@ export const NAPRAWY: Odlaczenie[] = [
   },
 ];
 
+/** Pomieszane produkty z przeglądu zdjęć (12.12.2026) do rozdzielenia w panelu „Do sprawdzenia”. */
+export const ZNALEZIONE_PRZY_PRZEGLADZIE = [
+  // T-shirty dziewczęce: różne nadruki (serce, kokarda, LOVE IS SO, gwiazda)
+  "al-m-1h1lo73", "al-m-1f7y082", "al-m-7ic9c1", "al-m-1syxpjz", "al-m-ivvtjb", "al-m-e7m13m",
+  // Pajacyki: różne wzory/kolory
+  "al-m-1r5gdhq", "al-m-1uz550s", "al-m-z675p8", "al-m-hm2n35", "al-m-1b7ujnn",
+  // Spodnie, półśpiochy, legginsy (szare + czarne)
+  "al-m-124k8hq", "al-m-1b8euqk", "al-m-1kspjfv", "al-m-o5kxvp", "al-m-6o6mrw", "al-m-6tf76m", "al-m-1rp7h6q",
+  // Komplety dresowe
+  "al-m-1ldhi5t", "al-m-k0elya", "al-m-8yn3zx",
+  // Męskie: bluza baseball czarna + granatowa, swetry dwóch kolorów
+  "al-m-1akgkv", "al-m-i49ju7", "al-m-l4uv8p",
+];
+
 export async function wykonajNaprawy(sb: any): Promise<WynikOdlaczenia[]> {
   const wyniki: WynikOdlaczenia[] = [];
   for (const n of NAPRAWY) wyniki.push(await odlaczRozmiary(sb, n));

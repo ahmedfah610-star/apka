@@ -1,0 +1,115 @@
+import { czyAdmin, odmowa } from "@/lib/adminAuth";
+import { sbService } from "@/lib/supabase";
+import { nazwaBezRozmiarow } from "@/lib/allegroImport";
+import { ladnaNazwa } from "@/lib/nazwa";
+import { decyzjaInny, decyzjaTenSam } from "@/lib/allegroNowe";
+import { grupyZdjec, listaDoSprawdzenia } from "@/lib/watpliwe";
+import { odlaczRozmiary } from "@/lib/rozdzielanie";
+import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
+import { ZNALEZIONE_PRZY_PRZEGLADZIE } from "@/lib/naprawyProduktow";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+// Panel „Do sprawdzenia”: (1) oferty z Allegro, których sklep nie dołączył sam (ten sam tytuł,
+// a inne zdjęcia), (2) produkty, w których opisy rozmiarów mają zupełnie różne zdjęcia —
+// możliwe, że pod jednym produktem są różne rzeczy (do rozdzielenia albo oznaczenia „OK”).
+
+const KLUCZ_OK = "pomieszane_ok";
+const norm = (s: string) => ladnaNazwa(nazwaBezRozmiarow(s || "")).toLowerCase().trim();
+
+async function wszystkie(sb: any, kolumny: string, filtr?: (q: any) => any): Promise<any[]> {
+  const wynik: any[] = [];
+  for (let od = 0; od < 20000; od += 1000) {
+    let q = sb.from("produkty").select(kolumny).like("id", "al-%").order("id").range(od, od + 999);
+    if (filtr) q = filtr(q);
+    const { data, error } = await q;
+    if (error) throw new Error(error.message);
+    wynik.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  return wynik;
+}
+
+export async function GET() {
+  if (!czyAdmin()) return odmowa();
+  const sb = sbService();
+  if (!sb) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 503 });
+  try {
+    const [wpisy, produkty, zOpisami, ok] = await Promise.all([
+      listaDoSprawdzenia(sb),
+      wszystkie(sb, "id, nazwa, kolor, cena, rozmiary, zdjecie, ukryty"),
+      wszystkie(sb, "id, nazwa, kolor, cena, rozmiary, zdjecia, opis_rozmiary", (q) => q.not("opis_rozmiary", "is", null).eq("ukryty", false)),
+      sb.from("ustawienia").select("wartosc").eq("klucz", KLUCZ_OK).maybeSingle(),
+    ]);
+    const poId = new Map(produkty.map((p) => [String(p.id), p]));
+    const poNazwie = new Map<string, any[]>();
+    for (const p of produkty) poNazwie.set(norm(p.nazwa), [...(poNazwie.get(norm(p.nazwa)) ?? []), p]);
+    const opis = (p: any) => ({ id: p.id, nazwa: p.nazwa, kolor: p.kolor, cena: p.cena, rozmiary: p.rozmiary ?? [], zdjecie: p.zdjecie, ukryty: !!p.ukryty });
+
+    const oferty = wpisy
+      .map((w) => {
+        const ids = [...new Set([...w.kandydaci, ...(poNazwie.get(norm(w.nazwa)) ?? []).map((p) => String(p.id))])].slice(0, 8);
+        return { ...w, kandydaci: ids.map((id) => poId.get(id)).filter(Boolean).map(opis) };
+      })
+      .reverse(); // najnowsze na górze
+
+    const juzOk = new Set<string>(((ok.data?.wartosc as { ids?: string[] } | null)?.ids ?? []).map(String));
+    // Znalezione przy przeglądzie zdjęć (także te bez zdjęć w opisach rozmiarów) — zawsze na liście.
+    const znane = new Set(ZNALEZIONE_PRZY_PRZEGLADZIE);
+    const brakujace = ZNALEZIONE_PRZY_PRZEGLADZIE.filter((id) => !zOpisami.some((p) => p.id === id));
+    const dodatkowe = brakujace.length
+      ? ((await sb.from("produkty").select("id, nazwa, kolor, cena, rozmiary, zdjecia, opis_rozmiary").in("id", brakujace)).data ?? [])
+      : [];
+    const pomieszane = [...zOpisami, ...dodatkowe]
+      .filter((p) => !juzOk.has(String(p.id)))
+      .map((p) => ({ ...opis(p), zdjecie: (p.zdjecia ?? [])[0] ?? null, zdjecia: p.zdjecia ?? [], grupy: grupyZdjec(p.opis_rozmiary), przeglad: znane.has(String(p.id)) }))
+      .filter((p) => p.przeglad || p.grupy.length >= 2)
+      .filter((p) => (p.rozmiary ?? []).length >= 2)
+      .sort((a, b) => Number(b.przeglad) - Number(a.przeglad));
+
+    return Response.json({ ok: true, oferty, pomieszane }, { headers: { "Cache-Control": "no-store" } });
+  } catch (e) {
+    return Response.json({ ok: false, blad: e instanceof Error ? e.message : "Błąd" }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  if (!czyAdmin()) return odmowa();
+  const sb = sbService();
+  if (!sb) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 503 });
+  const b = (await req.json().catch(() => ({}))) as Record<string, any>;
+  const tekst = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  try {
+    if (b.akcja === "ten-sam") {
+      const r = await decyzjaTenSam(tekst(b.oferta, 40), tekst(b.produkt, 80));
+      return Response.json(r, { status: r.ok ? 200 : 400 });
+    }
+    if (b.akcja === "inny") {
+      const r = await decyzjaInny(tekst(b.oferta, 40));
+      return Response.json(r, { status: r.ok ? 200 : 400 });
+    }
+    if (b.akcja === "odlacz") {
+      const rozmiary = Array.isArray(b.rozmiary) ? b.rozmiary.map((x: unknown) => tekst(x, 20)).filter(Boolean) : [];
+      const zdjecia = Array.isArray(b.zdjecia) ? b.zdjecia.map((x: unknown) => tekst(x, 500)).filter((u: string) => /^https:\/\//.test(u)) : [];
+      const nazwa = tekst(b.nazwa, 150);
+      if (!nazwa) return Response.json({ ok: false, blad: "Wpisz nazwę nowego produktu." }, { status: 400 });
+      const r = await odlaczRozmiary(sb, { produkt: tekst(b.produkt, 80), rozmiary, nazwa, kolor: tekst(b.kolor, 60) || undefined, zdjecia });
+      if (r.ok) odswiezPoZmianieStanu();
+      return Response.json(r, { status: r.ok ? 200 : 400 });
+    }
+    if (b.akcja === "ok") {
+      const id = tekst(b.produkt, 80);
+      const { data } = await sb.from("ustawienia").select("wartosc").eq("klucz", KLUCZ_OK).maybeSingle();
+      const ids = new Set<string>(((data?.wartosc as { ids?: string[] } | null)?.ids ?? []).map(String));
+      ids.add(id);
+      await sb.from("ustawienia").upsert({ klucz: KLUCZ_OK, wartosc: { ids: [...ids] }, zaktualizowano: new Date().toISOString() });
+      return Response.json({ ok: true });
+    }
+    return Response.json({ ok: false, blad: "Nieznana akcja." }, { status: 400 });
+  } catch (e) {
+    return Response.json({ ok: false, blad: e instanceof Error ? e.message : "Błąd" }, { status: 500 });
+  }
+}
