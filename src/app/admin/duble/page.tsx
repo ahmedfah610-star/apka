@@ -62,7 +62,7 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
   if (scalony)
     return (
       <div className="rounded-xl border border-linia bg-white p-4">
-        <p className="mb-2 text-[13.5px] font-bold text-[oklch(45%_0.13_150)]">✓ Scalono {g.length} produkty w jeden:</p>
+        <p className="mb-2 text-[13.5px] font-bold text-[oklch(45%_0.13_150)]">✓ Zapisane — z {g.length} kart został jeden produkt (pozostałe ukryte, ich linki prowadzą tutaj):</p>
         <LinkiProduktow linki={scalony} />
         {cenaPo ? <p className="mt-2 text-[13px] font-semibold">{cenaPo}</p> : null}
         <button type="button" onClick={onGotowe} className="mt-2 rounded-lg bg-ink px-3 py-1.5 text-[13px] font-bold text-white">
