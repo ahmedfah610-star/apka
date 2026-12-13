@@ -38,7 +38,8 @@ export async function stanZAllegro(sb: any, produktId: string): Promise<WynikSta
   const przed = (p.stan_rozmiary ?? {}) as Record<string, number>;
   const { sr, sprawdzone } = stanyZOfert(przed, oferty);
   if (!sprawdzone.length) return { ok: false, blad: "Nie udało się odczytać ofert z Allegro — spróbuj za chwilę.", oferty };
-  const rozmiary = [...new Set([...((p.rozmiary ?? []) as string[]).map(String), ...sprawdzone])].sort(porownajRozmiary);
+  // Nowy rozmiar tylko, gdy jest na stanie (zakończona oferta nie dokłada „brak” do listy).
+  const rozmiary = [...new Set([...((p.rozmiary ?? []) as string[]).map(String), ...sprawdzone.filter((r) => (sr[r] ?? 0) > 0)])].sort(porownajRozmiary);
   const { error } = await sb
     .from("produkty")
     .update({ stan_rozmiary: sr, stan: rozmiary.reduce((s, r) => s + (Number(sr[r]) || 0), 0), rozmiary })

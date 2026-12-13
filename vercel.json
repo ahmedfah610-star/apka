@@ -4,8 +4,21 @@
   "devCommand": "npm run dev",
   "installCommand": "npm install",
   "crons": [
-    { "path": "/api/cron/newsletter", "schedule": "0 9 * * 4" },
-    { "path": "/api/cron/opinie", "schedule": "0 11 * * *" },
-    { "path": "/api/cron/allegro-stany", "schedule": "0 20 * * *" }
+    {
+      "path": "/api/cron/newsletter",
+      "schedule": "0 9 * * 4"
+    },
+    {
+      "path": "/api/cron/opinie",
+      "schedule": "0 11 * * *"
+    },
+    {
+      "path": "/api/cron/allegro-stany",
+      "schedule": "0 20 * * *"
+    },
+    {
+      "path": "/api/cron/duble",
+      "schedule": "30 20 * * *"
+    }
   ]
 }

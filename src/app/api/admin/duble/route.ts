@@ -50,10 +50,9 @@ export async function POST(req: Request) {
     if (b.akcja === "auto") {
       if (!allegroSkonfigurowany() || !(await czyPolaczony())) return Response.json({ ok: false, blad: "Sklep nie jest połączony z Allegro." }, { status: 409 });
       const ids = lista(b.ids);
-      const r = await uporzadkujGrupe(sb, ids);
-      const cena = r.ok && r.plan?.glowny ? await cenaZAllegro(sb, r.plan.glowny).catch(() => null) : null;
+      const r = await uporzadkujGrupe(sb, ids); // ze stanem i ceną z Allegro
       if (r.ok && r.plan?.glowny) odswiezPoZmianieStanu(ids);
-      return Response.json({ ...r, cena }, { status: r.ok ? 200 : 400 });
+      return Response.json(r, { status: r.ok ? 200 : 400 });
     }
     if (b.akcja === "nie-duble") {
       await oznaczNieDuble(sb, lista(b.ids));

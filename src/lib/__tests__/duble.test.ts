@@ -90,15 +90,15 @@ describe("automatyczne porządkowanie dubli", async () => {
   const A = (status: string, blad?: string) => ({ oferta: "x", rozmiar: "86", status, sztuk: 1, cena: 25, ...(blad ? { blad } : {}) });
   const p = (id: string, cena: number, stan: number) => ({ id, cena, stan, rozmiary: ["86"] });
 
-  it("bez aktywnej oferty → ukryć; ta sama cena → scalić; inna cena → zostawić", () => {
+  it("bez aktywnej oferty → ukryć; aktywne → scalić (także w innej cenie — cena potem z Allegro)", () => {
     const plan = planGrupy([p("a", 25, 1), p("b", 25, 3), p("c", 27.6, 2), p("d", 25, 5)], {
       a: [A("ACTIVE")],
       b: [A("ACTIVE")],
       c: [A("ACTIVE")],
       d: [A("ENDED")],
     });
-    expect(plan).toMatchObject({ glowny: "b", scal: ["a"], nieaktualne: ["d"], zostaja: ["c"] });
-    expect(plan.powod).toMatch(/różnych cenach/);
+    expect(plan).toMatchObject({ glowny: "b", scal: ["c", "a"], nieaktualne: ["d"], zostaja: [] });
+    expect(plan.powod).toBeUndefined();
   });
 
   it("produkt bez powiązanych ofert = nieaktualny; nie udało się sprawdzić = nie ruszamy; brak aktywnych = nic", () => {

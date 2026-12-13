@@ -217,10 +217,10 @@ export async function oznaczNieDuble(sb: any, ids: string[]): Promise<void> {
 export type PlanGrupy = { glowny: string | null; scal: string[]; nieaktualne: string[]; zostaja: string[]; powod?: string };
 
 /**
- * Plan dla grupy (czysta logika): produkt bez żadnej aktywnej oferty na Allegro = nieaktualny (ukryć,
- * adres → główny). Z aktywnych zostaje ten z największym stanem; aktywne w tej samej cenie scalamy,
- * w innej cenie zostawiamy do decyzji (cena za większe rozmiary bywa inna). Produkt, którego ofert
- * nie udało się sprawdzić, nie jest ruszany.
+ * Plan dla grupy (czysta logika): produkt bez żadnej aktywnej oferty na Allegro = nieaktualny (ukryć bez
+ * jego rozmiarów, adres → główny). Z aktywnych zostaje ten z największym stanem, pozostałe aktywne scalamy
+ * (rozmiary razem) — także przy innej cenie: cenę i stany ustawiamy potem z aktualnych ofert Allegro.
+ * Produkt, którego ofert nie udało się sprawdzić, nie jest ruszany.
  */
 export function planGrupy(produkty: { id: string; cena: number; stan: number; rozmiary: string[] }[], oferty: Record<string, OfertaNaAllegro[]>): PlanGrupy {
   const stanOfert = (id: string): "aktywny" | "nieaktualny" | "niepewny" => {
@@ -232,18 +232,18 @@ export function planGrupy(produkty: { id: string; cena: number; stan: number; ro
   const aktywne = produkty.filter((p) => stanOfert(p.id) === "aktywny").sort((a, b) => b.stan - a.stan || b.rozmiary.length - a.rozmiary.length);
   const niepewne = produkty.filter((p) => stanOfert(p.id) === "niepewny").map((p) => p.id);
   if (!aktywne.length) return { glowny: null, scal: [], nieaktualne: [], zostaja: produkty.map((p) => p.id), powod: "żaden produkt nie ma aktywnej oferty na Allegro" };
-  const gl = aktywne[0];
-  const reszta = aktywne.slice(1);
   return {
-    glowny: gl.id,
-    scal: reszta.filter((p) => Math.abs(p.cena - gl.cena) < 0.005).map((p) => p.id),
+    glowny: aktywne[0].id,
+    scal: aktywne.slice(1).map((p) => p.id),
     nieaktualne: produkty.filter((p) => stanOfert(p.id) === "nieaktualny").map((p) => p.id),
-    zostaja: [...reszta.filter((p) => Math.abs(p.cena - gl.cena) >= 0.005).map((p) => p.id), ...niepewne],
-    ...(reszta.some((p) => Math.abs(p.cena - gl.cena) >= 0.005) ? { powod: "aktywne oferty w różnych cenach — zdecyduj ręcznie" } : {}),
+    zostaja: niepewne,
+    ...(niepewne.length ? { powod: "nie udało się sprawdzić ofert części produktów na Allegro — spróbuj później" } : {}),
   };
 }
 
-export async function uporzadkujGrupe(sb: any, ids: string[]): Promise<{ ok: boolean; blad?: string; plan?: PlanGrupy; linki?: LinkProduktu[] }> {
+export type WynikPorzadku = { ok: boolean; blad?: string; plan?: PlanGrupy; linki?: LinkProduktu[]; stan?: Record<string, number>; cena?: { ok: boolean; cena?: number; bylo?: number; zmieniono?: boolean } };
+
+export async function uporzadkujGrupe(sb: any, ids: string[]): Promise<WynikPorzadku> {
   const lista = [...new Set(ids)].slice(0, 10);
   const { data, error } = await sb.from("produkty").select("id, cena, stan, rozmiary, ukryty").in("id", lista);
   if (error) return { ok: false, blad: error.message };
@@ -254,5 +254,11 @@ export async function uporzadkujGrupe(sb: any, ids: string[]): Promise<{ ok: boo
   const plan = planGrupy(produkty, await ofertyNaAllegro(sb, produkty.map((p) => p.id)));
   if (!plan.glowny || !(plan.scal.length + plan.nieaktualne.length)) return { ok: true, plan };
   const r = await scalDuble(sb, plan.glowny, [...plan.scal, ...plan.nieaktualne], { nieaktualne: plan.nieaktualne });
-  return { ...r, plan };
+  if (!r.ok) return { ...r, plan };
+  // Po scaleniu: stany i cena z aktualnych ofert Allegro (oferty dubli są już przy głównym).
+  const { stanZAllegro } = await import("@/lib/stanAllegro");
+  const { cenaZAllegro } = await import("@/lib/cenaAllegro");
+  const stan = await stanZAllegro(sb, plan.glowny).catch(() => null);
+  const cena = await cenaZAllegro(sb, plan.glowny).catch(() => null);
+  return { ...r, plan, stan: stan?.ok ? stan.po : undefined, cena: cena ?? undefined };
 }

@@ -249,13 +249,13 @@ export default function Duble() {
             </label>
           </div>
           <p className="-mt-2 mb-4 max-w-3xl text-[12.5px] text-ink-2">
-            Automatycznie: sklep sprawdza oferty każdej grupy na Allegro. Produkty bez aktywnej oferty ukrywa (adres prowadzi do aktywnego), aktywne w tej samej cenie scala.
-            Aktywne w różnych cenach zostawia Tobie — zostaną na liście z adnotacją.
+            Automatycznie: sklep sprawdza oferty każdej grupy na Allegro. Produkty bez aktywnej oferty ukrywa (adres prowadzi do aktywnego), aktywne scala w jeden,
+            a stany i cenę ustawia z aktualnych ofert Allegro. To samo dzieje się codziennie wieczorem (po synchronizacji stanów) dla nowych dubli.
           </p>
           {auto ? (
             <p className="mb-4 rounded-lg bg-szary/50 px-3 py-2 text-[13.5px]">
               {auto.koniec ? "✓ Gotowe. " : `Grupa ${auto.i} z ${auto.n}. `}
-              Ukryte nieaktualne: <strong>{auto.ukryte}</strong> · scalone (ta sama cena): <strong>{auto.scalone}</strong> · do Twojej decyzji: <strong>{auto.zostalo}</strong>
+              Ukryte nieaktualne: <strong>{auto.ukryte}</strong> · scalone: <strong>{auto.scalone}</strong> · zostało do sprawdzenia: <strong>{auto.zostalo}</strong>
               {auto.bledy ? ` · nie udało się: ${auto.bledy}` : ""}
             </p>
           ) : null}
