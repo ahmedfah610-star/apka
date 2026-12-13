@@ -1,44 +1,69 @@
 import { czyAdmin, odmowa } from "@/lib/adminAuth";
 import { sbService } from "@/lib/supabase";
-import { odlaczKolor, odrzucPropozycje, polaczKolory, stanKolorow } from "@/lib/kolory";
+import { kolorDobry, pytaniaKolorow, sprawdzKolory, zmienKolor } from "@/lib/kolorZdjecia";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Panel → Produkty → Kolory: ręczne łączenie kolorów tego samego wzoru w rodzinę (każdy kolor
-// zostaje osobnym produktem). Propozycje, rodziny, połącz / odłącz / „to różne wzory”.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+// Panel → Produkty → Kolory: kolor z opisu kontra zdjęcie. Pytania tam, gdzie się nie zgadzają.
 export async function GET() {
   if (!czyAdmin()) return odmowa();
   const sb = sbService();
   if (!sb) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 503 });
-  try {
-    return Response.json({ ok: true, ...(await stanKolorow(sb)) }, { headers: { "Cache-Control": "no-store" } });
-  } catch (e) {
-    return Response.json({ ok: false, blad: e instanceof Error ? e.message : "Błąd" }, { status: 500 });
-  }
+  const pytania = await pytaniaKolorow(sb);
+  const ids = pytania.map((p) => p.id);
+  const { data } = ids.length ? await sb.from("produkty").select("id, nazwa, kolor, zdjecie, zdjecia, cena, rozmiary, ukryty, poprawki").in("id", ids) : { data: [] };
+  const poId = new Map(((data ?? []) as any[]).map((p) => [String(p.id), p]));
+  const lista = pytania
+    .map((q) => {
+      const p = poId.get(q.id);
+      if (!p || p.ukryty) return null;
+      return {
+        ...q,
+        nazwa: String(p.poprawki?.nazwa ?? p.nazwa ?? ""),
+        kolor: (p.poprawki?.kolor ?? p.kolor ?? null) as string | null,
+        zdjecia: ((p.zdjecia ?? []) as string[]).filter(Boolean).slice(0, 4),
+        cena: Number(p.cena) || 0,
+        rozmiary: ((p.rozmiary ?? []) as unknown[]).map(String),
+      };
+    })
+    .filter(Boolean);
+  return Response.json({ ok: true, pytania: lista }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: Request) {
   if (!czyAdmin()) return odmowa();
   const sb = sbService();
   if (!sb) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 503 });
-  const b = (await req.json().catch(() => ({}))) as { akcja?: string; ids?: unknown; id?: unknown };
-  const ids = Array.isArray(b.ids) ? b.ids.filter((x): x is string => typeof x === "string" && x.length <= 80).slice(0, 20) : [];
+  const b = (await req.json().catch(() => ({}))) as { akcja?: string; ids?: unknown; id?: unknown; kolor?: unknown };
   const id = typeof b.id === "string" ? b.id.slice(0, 80) : "";
-  if (b.akcja === "polacz") {
-    const r = await polaczKolory(sb, ids);
-    if (r.ok) odswiezPoZmianieStanu(ids);
-    return Response.json(r, { status: r.ok ? 200 : 400 });
+  const kolor = typeof b.kolor === "string" ? b.kolor.trim().slice(0, 60) : "";
+  // Lista wszystkich widocznych produktów (panel sprawdza je partiami).
+  if (b.akcja === "lista") {
+    const ids: string[] = [];
+    for (let od = 0; od < 20000; od += 1000) {
+      const { data } = await sb.from("produkty").select("id").eq("ukryty", false).order("id").range(od, od + 999);
+      ids.push(...((data ?? []) as { id: string }[]).map((p) => String(p.id)));
+      if ((data ?? []).length < 1000) break;
+    }
+    return Response.json({ ok: true, ids });
   }
-  if (b.akcja === "odlacz") {
-    const r = await odlaczKolor(sb, id);
+  if (b.akcja === "sprawdz") {
+    const ids = Array.isArray(b.ids) ? b.ids.filter((x): x is string => typeof x === "string").slice(0, 25) : [];
+    return Response.json({ ok: true, ...(await sprawdzKolory(sb, ids)) });
+  }
+  if (b.akcja === "dobry") {
+    await kolorDobry(sb, id, kolor || null);
+    return Response.json({ ok: true });
+  }
+  if (b.akcja === "zmien") {
+    if (!kolor) return Response.json({ ok: false, blad: "Podaj kolor." }, { status: 400 });
+    const r = await zmienKolor(sb, id, kolor);
     if (r.ok) odswiezPoZmianieStanu([id]);
     return Response.json(r, { status: r.ok ? 200 : 400 });
-  }
-  if (b.akcja === "odrzuc") {
-    await odrzucPropozycje(sb, ids);
-    return Response.json({ ok: true });
   }
   return Response.json({ ok: false, blad: "Nieznana akcja." }, { status: 400 });
 }

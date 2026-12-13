@@ -6,6 +6,7 @@ import { sbService } from "@/lib/supabase";
 import { powiadomOOdblokowaniu } from "@/lib/restock";
 import { BAZA_URL } from "@/lib/seo";
 import { indeksZdjec, tenSamProdukt } from "@/lib/tenSamProdukt";
+import { sprawdzKolory } from "@/lib/kolorZdjecia";
 import { dodajDoSprawdzenia, pewneDopasowanie, usunZeSprawdzenia, zdjeciaDoPodgladu, zdjeciaProduktu, type WpisDoSprawdzenia } from "@/lib/watpliwe";
 import { dodajRozdzielone } from "@/lib/rozdzieloneProdukty";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
@@ -210,6 +211,8 @@ export async function pobierzPorcje(
       dodaj(poKluczu, klucz, wpis);
       for (const [k, v] of indeksZdjec([{ id: idProduktu, nazwa: String(w.nazwa ?? ""), kolor: (w.kolor as string) ?? null, zdjecia: w.zdjecia as string[] }]).poPliku) indeks.poPliku.set(k, v);
       noweTeraz.add(idProduktu);
+      // Kolor z opisu kontra zdjęcie — przy niezgodności pytanie w panelu (Produkty → Kolory).
+      await sprawdzKolory(sb, [idProduktu]).catch(() => undefined);
       wyniki.push({ oferta: id, nazwa: nazwaOferty, wynik: "dodany", produkt: idProduktu, rozmiar: m.rozmiar });
     } catch (e) {
       wyniki.push({ oferta: id, nazwa: nazwaOferty, wynik: "blad", info: e instanceof Error ? e.message.slice(0, 160) : "błąd" });
