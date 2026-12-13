@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   if (!czyAdmin()) return odmowa();
   const sb = sbService();
   if (!sb) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 503 });
-  const b = (await req.json().catch(() => ({}))) as { akcja?: string; ids?: unknown; glowny?: unknown; inne?: unknown };
+  const b = (await req.json().catch(() => ({}))) as { akcja?: string; ids?: unknown; glowny?: unknown; inne?: unknown; tylkoUsun?: unknown };
   const lista = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.length <= 80).slice(0, 10) : []);
   try {
     if (b.akcja === "sprawdz") {
@@ -34,7 +34,8 @@ export async function POST(req: Request) {
     if (b.akcja === "scal") {
       const glowny = typeof b.glowny === "string" ? b.glowny.slice(0, 80) : "";
       const inne = lista(b.inne);
-      const r = await scalDuble(sb, glowny, inne);
+      // tylkoUsun: duble znikają (adres → zostający), ale ich rozmiary NIE są dokładane.
+      const r = await scalDuble(sb, glowny, inne, b.tylkoUsun === true ? { nieaktualne: inne } : {});
       if (r.ok) odswiezPoZmianieStanu([glowny, ...inne]);
       return Response.json(r, { status: r.ok ? 200 : 400 });
     }

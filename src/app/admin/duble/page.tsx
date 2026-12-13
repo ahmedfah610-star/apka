@@ -125,6 +125,14 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
         >
           Scal w jeden ({gl.cena} zł)
         </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => akcja({ akcja: "scal", glowny, inne: g.filter((p) => p.id !== glowny).map((p) => p.id), tylkoUsun: true }, "Usuwam duble…")}
+          className="rounded-lg border-[1.5px] border-ink px-3 py-2 text-[13px] font-bold disabled:opacity-50"
+        >
+          Usuń duble — zostaw tylko zaznaczony
+        </button>
         <button type="button" disabled={busy} onClick={() => akcja({ akcja: "nie-duble", ids: g.map((p) => p.id) }, "Zapisuję…")} className="text-[13px] text-ink-2 underline">
           To nie duble
         </button>
