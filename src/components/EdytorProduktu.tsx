@@ -81,6 +81,18 @@ export function EdytorProduktu({
     setZmianaOpisu(false);
     setPrzeladuj((n) => n + 1);
   }
+  // „Cena z Allegro”: cena aktywnych ofert produktu — zapisuje się od razu i wpisuje w pole ceny.
+  const [cenaInfo, setCenaInfo] = useState("");
+  async function cenaZAllegro() {
+    setCenaInfo("…");
+    const res = await fetch("/api/admin/allegro-opis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: produkt.id, akcja: "cena" }) }).catch(() => null);
+    const d = (await res?.json().catch(() => ({}))) as { ok?: boolean; blad?: string; cena?: number; bylo?: number; zmieniono?: boolean; uwaga?: string } | undefined;
+    if (!d?.ok) return setCenaInfo(d?.blad || "Nie udało się.");
+    if (d.cena != null) setCena(String(d.cena));
+    setCenaInfo(
+      (d.zmieniono ? `✓ ${d.bylo} → ${d.cena} zł (zapisane)` : d.cena != null ? `✓ zgodna z Allegro (${d.cena} zł)` : "bez zmian") + (d.uwaga ? ` · ${d.uwaga}` : ""),
+    );
+  }
   async function pobierzOpisAllegro() {
     setOpisAllegro({ etap: "trwa", tekst: "Pobieram opis z Allegro…" });
     type Raport = { oferta: string; rozmiar: string | null; ok: boolean; blad?: string };
@@ -386,6 +398,14 @@ export function EdytorProduktu({
             <label className="text-[12px] font-semibold text-ink-2">
               Cena (zł)
               <input className={`${input} mt-1`} value={cena} onChange={(e) => setCena(e.target.value)} placeholder="49.99" />
+              {!nowy && produkt.id.startsWith("al-") ? (
+                <span className="mt-1 block">
+                  <button type="button" onClick={cenaZAllegro} disabled={cenaInfo === "…"} className="text-[12px] font-semibold text-ink underline disabled:opacity-50">
+                    ↻ Cena z Allegro
+                  </button>
+                  {cenaInfo && cenaInfo !== "…" ? <span className="ml-1.5 font-normal">{cenaInfo}</span> : null}
+                </span>
+              ) : null}
             </label>
             <label className="text-[12px] font-semibold text-ink-2">
               Kolor

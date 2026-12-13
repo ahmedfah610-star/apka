@@ -9,7 +9,7 @@ type Oferta = { oferta: string; rozmiar: string | null; status: string; sztuk: n
 const mini = (u: string | null | undefined) => (u ? u.replace(/(https:\/\/a\.allegroimg\.com\/)(original|s\d+)\//, "$1s180/") : "");
 const SPODNIE = /spodni|legging|dres|jogger|ogrodniczk|półśpioch|szorty|spodenk/i;
 
-async function wyslij(body: Record<string, unknown>): Promise<{ ok?: boolean; blad?: string; oferty?: Record<string, Oferta[]>; linki?: Link[] }> {
+async function wyslij(body: Record<string, unknown>): Promise<{ ok?: boolean; blad?: string; oferty?: Record<string, Oferta[]>; linki?: Link[]; cena?: { ok: boolean; cena?: number; bylo?: number; zmieniono?: boolean; uwaga?: string; blad?: string } | null }> {
   try {
     const r = await fetch("/api/admin/duble", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     return (await r.json().catch(() => ({}))) as { ok?: boolean; blad?: string };
@@ -30,6 +30,7 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState("");
   const [scalony, setScalony] = useState<Link[] | null>(null);
+  const [cenaPo, setCenaPo] = useState("");
   const ceny = new Set(g.map((p) => p.cena)).size > 1;
   const gl = g.find((p) => p.id === glowny)!;
   // Podgląd wyniku: jeden produkt ze wszystkimi rozmiarami (stan rozmiaru — większy z dubli).
@@ -50,6 +51,11 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
       setInfo("");
     } else if (d.linki?.length) {
       setScalony(d.linki);
+      const c = d.cena;
+      setCenaPo(
+        !c ? "" : !c.ok ? `Cena bez zmian: ${c.blad}` : c.zmieniono ? `Cena zgodnie z Allegro: ${c.bylo} → ${c.cena} zł.` : `Cena zgodna z Allegro (${c.cena ?? c.bylo} zł).`,
+      );
+      if (c?.uwaga) setCenaPo((t) => `${t} ${c.uwaga}.`);
       setInfo("");
     } else onGotowe();
   }
@@ -58,6 +64,7 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
       <div className="rounded-xl border border-linia bg-white p-4">
         <p className="mb-2 text-[13.5px] font-bold text-[oklch(45%_0.13_150)]">✓ Scalono {g.length} produkty w jeden:</p>
         <LinkiProduktow linki={scalony} />
+        {cenaPo ? <p className="mt-2 text-[13px] font-semibold">{cenaPo}</p> : null}
         <button type="button" onClick={onGotowe} className="mt-2 rounded-lg bg-ink px-3 py-1.5 text-[13px] font-bold text-white">
           Gotowe
         </button>
@@ -68,7 +75,7 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
       {uwaga ? <p className="mb-1 text-[13px] font-semibold text-akcent">Automatycznie: {uwaga}</p> : null}
       <p className="mb-2 text-[13px] text-ink-2">
         {g.length} produkty — ten sam kolor i to samo zdjęcie główne.{" "}
-        {ceny ? <strong className="text-cena">Różne ceny — zostaje cena produktu, który zaznaczysz.</strong> : null}
+        {ceny ? <strong className="text-cena">Różne ceny — po scaleniu sklep ustawi cenę z aktywnych ofert na Allegro.</strong> : null}
       </p>
       <div className="flex flex-wrap gap-3">
         {g.map((p) => (
@@ -105,7 +112,7 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
         ))}
       </div>
       <p className="mt-3 rounded-lg bg-szary/50 px-3 py-2 text-[13px]">
-        Po scaleniu: <strong>jeden produkt</strong> „{gl.nazwa.slice(0, 50)}” w cenie <strong>{gl.cena} zł</strong> z rozmiarami: <strong>{poScaleniu.join(", ") || "—"}</strong>
+        Po scaleniu: <strong>jeden produkt</strong> „{gl.nazwa.slice(0, 50)}” (cena z Allegro) z rozmiarami: <strong>{poScaleniu.join(", ") || "—"}</strong>
         {" "}— każdy rozmiar ze swoim stanem i opisem; klient wybiera rozmiar na jednej stronie.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -123,7 +130,7 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
           onClick={() => akcja({ akcja: "scal", glowny, inne: g.filter((p) => p.id !== glowny).map((p) => p.id) }, "Scalam…")}
           className="rounded-lg bg-ink px-3 py-2 text-[13px] font-bold text-white disabled:opacity-50"
         >
-          Scal w jeden ({gl.cena} zł)
+          Scal w jeden
         </button>
         <button
           type="button"

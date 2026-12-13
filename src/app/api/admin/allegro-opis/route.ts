@@ -4,6 +4,7 @@ import { kopiaOpisu, pobierzOpisZAllegro, przywrocOpis } from "@/lib/allegroOpis
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { sbService, supabaseWlaczony } from "@/lib/supabase";
 import { slugProduktu } from "@/lib/adresProduktu";
+import { cenaZAllegro } from "@/lib/cenaAllegro";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -30,6 +31,12 @@ export async function POST(req: Request) {
   }
   if (!allegroSkonfigurowany() || !(await czyPolaczony())) {
     return Response.json({ ok: false, blad: "Sklep nie jest teraz połączony z Allegro — połącz ponownie w panelu (Allegro)." }, { status: 409 });
+  }
+  // „Cena z Allegro”: cena aktywnych ofert produktu.
+  if (akcja === "cena") {
+    const r = await cenaZAllegro(sb, id);
+    if (r.ok && r.zmieniono) await odswiez();
+    return Response.json(r, { status: r.ok ? 200 : 400 });
   }
   const wynik = await pobierzOpisZAllegro(sb, id);
   if (!wynik.ok) return Response.json(wynik, { status: 400 });

@@ -3,6 +3,7 @@ import { sbService } from "@/lib/supabase";
 import { allegroSkonfigurowany, czyPolaczony } from "@/lib/allegro";
 import { ofertyNaAllegro, oznaczNieDuble, scalDuble, uporzadkujGrupe, znajdzDuble } from "@/lib/duble";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
+import { cenaZAllegro } from "@/lib/cenaAllegro";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -36,16 +37,19 @@ export async function POST(req: Request) {
       const inne = lista(b.inne);
       // tylkoUsun: duble znikają (adres → zostający), ale ich rozmiary NIE są dokładane.
       const r = await scalDuble(sb, glowny, inne, b.tylkoUsun === true ? { nieaktualne: inne } : {});
+      // Cena po scaleniu = cena aktywnych ofert na Allegro (gdy sklep jest połączony).
+      const cena = r.ok && allegroSkonfigurowany() && (await czyPolaczony()) ? await cenaZAllegro(sb, glowny).catch(() => null) : null;
       if (r.ok) odswiezPoZmianieStanu([glowny, ...inne]);
-      return Response.json(r, { status: r.ok ? 200 : 400 });
+      return Response.json({ ...r, cena }, { status: r.ok ? 200 : 400 });
     }
     // Automatycznie: nieaktualne ukryć, te same ceny scalić, różne ceny zostawić do decyzji.
     if (b.akcja === "auto") {
       if (!allegroSkonfigurowany() || !(await czyPolaczony())) return Response.json({ ok: false, blad: "Sklep nie jest połączony z Allegro." }, { status: 409 });
       const ids = lista(b.ids);
       const r = await uporzadkujGrupe(sb, ids);
+      const cena = r.ok && r.plan?.glowny ? await cenaZAllegro(sb, r.plan.glowny).catch(() => null) : null;
       if (r.ok && r.plan?.glowny) odswiezPoZmianieStanu(ids);
-      return Response.json(r, { status: r.ok ? 200 : 400 });
+      return Response.json({ ...r, cena }, { status: r.ok ? 200 : 400 });
     }
     if (b.akcja === "nie-duble") {
       await oznaczNieDuble(sb, lista(b.ids));
