@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   if (!czyAdmin()) return odmowa();
   const sb = sbService();
   if (!sb) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 503 });
-  const b = (await req.json().catch(() => ({}))) as { akcja?: string; ids?: unknown; glowny?: unknown; inne?: unknown; tylkoUsun?: unknown };
+  const b = (await req.json().catch(() => ({}))) as { akcja?: string; ids?: unknown; glowny?: unknown; inne?: unknown; tylkoUsun?: unknown; usun?: unknown; zostaw?: unknown };
   const lista = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.length <= 80).slice(0, 10) : []);
   try {
     if (b.akcja === "sprawdz") {
@@ -36,7 +36,11 @@ export async function POST(req: Request) {
       const glowny = typeof b.glowny === "string" ? b.glowny.slice(0, 80) : "";
       const inne = lista(b.inne);
       // tylkoUsun: duble znikają (adres → zostający), ale ich rozmiary NIE są dokładane.
-      const r = await scalDuble(sb, glowny, inne, b.tylkoUsun === true ? { nieaktualne: inne } : {});
+      // usun: te duble znikają bez dokładania rozmiarów; zostaw: zostają osobno (grupa nie wraca na listę).
+      const usun = b.tylkoUsun === true ? inne : lista(b.usun).filter((id) => inne.includes(id));
+      const zostaw = lista(b.zostaw);
+      const r = await scalDuble(sb, glowny, inne, { nieaktualne: usun });
+      if (r.ok && zostaw.length) await oznaczNieDuble(sb, [glowny, ...zostaw]);
       // Cena po scaleniu = cena aktywnych ofert na Allegro (gdy sklep jest połączony).
       const cena = r.ok && allegroSkonfigurowany() && (await czyPolaczony()) ? await cenaZAllegro(sb, glowny).catch(() => null) : null;
       if (r.ok) odswiezPoZmianieStanu([glowny, ...inne]);

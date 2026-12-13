@@ -24,6 +24,13 @@ function opisOferty(o: Oferta) {
   return `${o.rozmiar ?? "—"}: ${st}${o.sztuk != null ? `, ${o.sztuk} szt.` : ""}${o.cena != null ? `, ${o.cena} zł` : ""}`;
 }
 
+type Decyzja = "scal" | "usun" | "zostaw";
+const DECYZJE: [Decyzja, string][] = [
+  ["scal", "Scal (dołącz rozmiary)"],
+  ["usun", "Usuń (bez rozmiarów)"],
+  ["zostaw", "Zostaw osobno"],
+];
+
 function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?: string }) {
   const [glowny, setGlowny] = useState(g[0].id);
   const [oferty, setOferty] = useState<Record<string, Oferta[]> | null>(null);
@@ -31,12 +38,19 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
   const [info, setInfo] = useState("");
   const [scalony, setScalony] = useState<Link[] | null>(null);
   const [cenaPo, setCenaPo] = useState("");
+  // Co zrobić z każdym dublem: dołączyć (z rozmiarami), usunąć (bez rozmiarów) albo zostawić osobno.
+  const [co, setCo] = useState<Record<string, Decyzja>>({});
+  const decyzja = (id: string): Decyzja => co[id] ?? "scal";
+  const inne = g.filter((p) => p.id !== glowny);
+  const doScalenia = inne.filter((p) => decyzja(p.id) === "scal");
+  const doUsuniecia = inne.filter((p) => decyzja(p.id) === "usun");
+  const osobno = inne.filter((p) => decyzja(p.id) === "zostaw");
   const ceny = new Set(g.map((p) => p.cena)).size > 1;
   const gl = g.find((p) => p.id === glowny)!;
   // Podgląd wyniku: jeden produkt ze wszystkimi rozmiarami (stan rozmiaru — większy z dubli).
   const poScaleniu = (() => {
     const sr = new Map<string, number>();
-    for (const p of g) for (const r of p.rozmiary) sr.set(r, Math.max(sr.get(r) ?? 0, p.rozmiary.length === 1 ? p.stan : 0));
+    for (const p of [gl, ...doScalenia]) for (const r of p.rozmiary) sr.set(r, Math.max(sr.get(r) ?? 0, p.rozmiary.length === 1 ? p.stan : 0));
     return [...sr.keys()].sort((a, b) => a.localeCompare(b, "pl", { numeric: true }));
   })();
 
@@ -79,16 +93,28 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
       </p>
       <div className="flex flex-wrap gap-3">
         {g.map((p) => (
-          <label key={p.id} className={`w-[260px] cursor-pointer rounded-lg border-2 p-2 text-[12.5px] ${glowny === p.id ? "border-ink" : "border-linia"}`}>
-            <input type="radio" className="mr-1.5" checked={glowny === p.id} onChange={() => setGlowny(p.id)} />
-            <span className="font-bold">{glowny === p.id ? "Zostaje" : "Dubel"}</span>
+          <div key={p.id} className={`w-[260px] rounded-lg border-2 p-2 text-[12.5px] ${glowny === p.id ? "border-ink" : decyzja(p.id) === "zostaw" ? "border-linia" : "border-linia bg-szary/30"}`}>
+            <label className="cursor-pointer">
+              <input type="radio" className="mr-1.5" checked={glowny === p.id} onChange={() => setGlowny(p.id)} />
+              <span className="font-bold">{glowny === p.id ? "Zostaje (główny)" : "Ustaw jako główny"}</span>
+            </label>
+            {glowny !== p.id ? (
+              <div className="mt-1 flex flex-col gap-0.5">
+                {DECYZJE.map(([k, opis]) => (
+                  <label key={k} className={`cursor-pointer ${decyzja(p.id) === k ? "font-bold" : ""}`}>
+                    <input type="radio" className="mr-1.5" checked={decyzja(p.id) === k} onChange={() => setCo((c) => ({ ...c, [p.id]: k }))} />
+                    {opis}
+                  </label>
+                ))}
+              </div>
+            ) : null}
             <div className="my-1.5 flex gap-1">
               {(p.zdjecia.length ? p.zdjecia : [p.zdjecie]).slice(0, 3).map((z, i) =>
                 // eslint-disable-next-line @next/next/no-img-element
                 z ? <img key={i} src={mini(z)} alt="" className="h-[72px] rounded border border-linia object-contain" loading="lazy" /> : null,
               )}
             </div>
-            <a href={`/produkty/${p.id}`} target="_blank" rel="noreferrer" className="font-semibold underline" onClick={(e) => e.stopPropagation()}>
+            <a href={`/produkty/${p.id}`} target="_blank" rel="noreferrer" className="font-semibold underline">
               {p.nazwa.slice(0, 60)} ↗
             </a>
             <p className="mt-0.5">
@@ -108,12 +134,14 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
                 )}
               </ul>
             ) : null}
-          </label>
+          </div>
         ))}
       </div>
       <p className="mt-3 rounded-lg bg-szary/50 px-3 py-2 text-[13px]">
-        Po scaleniu: <strong>jeden produkt</strong> „{gl.nazwa.slice(0, 50)}” (cena z Allegro) z rozmiarami: <strong>{poScaleniu.join(", ") || "—"}</strong>
-        {" "}— każdy rozmiar ze swoim stanem i opisem; klient wybiera rozmiar na jednej stronie.
+        Po zapisaniu: <strong>„{gl.nazwa.slice(0, 50)}”</strong> (cena z Allegro) z rozmiarami: <strong>{poScaleniu.join(", ") || "—"}</strong>
+        {doScalenia.length ? ` · dołączone: ${doScalenia.length}` : ""}
+        {doUsuniecia.length ? ` · usunięte: ${doUsuniecia.length}` : ""}
+        {osobno.length ? ` · zostają osobno: ${osobno.length}` : ""}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button
@@ -126,19 +154,16 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
         </button>
         <button
           type="button"
-          disabled={busy}
-          onClick={() => akcja({ akcja: "scal", glowny, inne: g.filter((p) => p.id !== glowny).map((p) => p.id) }, "Scalam…")}
-          className="rounded-lg bg-ink px-3 py-2 text-[13px] font-bold text-white disabled:opacity-50"
+          disabled={busy || !(doScalenia.length + doUsuniecia.length)}
+          onClick={() =>
+            akcja(
+              { akcja: "scal", glowny, inne: [...doScalenia, ...doUsuniecia].map((p) => p.id), usun: doUsuniecia.map((p) => p.id), zostaw: osobno.map((p) => p.id) },
+              "Zapisuję…",
+            )
+          }
+          className="rounded-lg bg-ink px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50"
         >
-          Scal w jeden
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => akcja({ akcja: "scal", glowny, inne: g.filter((p) => p.id !== glowny).map((p) => p.id), tylkoUsun: true }, "Usuwam duble…")}
-          className="rounded-lg border-[1.5px] border-ink px-3 py-2 text-[13px] font-bold disabled:opacity-50"
-        >
-          Usuń duble — zostaw tylko zaznaczony
+          Zapisz
         </button>
         <button type="button" disabled={busy} onClick={() => akcja({ akcja: "nie-duble", ids: g.map((p) => p.id) }, "Zapisuję…")} className="text-[13px] text-ink-2 underline">
           To nie duble
