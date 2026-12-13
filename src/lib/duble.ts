@@ -253,6 +253,13 @@ export async function uporzadkujGrupe(sb: any, ids: string[]): Promise<WynikPorz
     .map((p) => ({ id: String(p.id), cena: Number(p.cena) || 0, stan: Number(p.stan) || 0, rozmiary: ((p.rozmiary ?? []) as unknown[]).map(String) }));
   if (produkty.length < 2) return { ok: true, plan: { glowny: null, scal: [], nieaktualne: [], zostaja: [], powod: "już uporządkowane" } };
   const plan = planGrupy(produkty, await ofertyNaAllegro(sb, produkty.map((p) => p.id)));
+  // Kopia 1:1 (ta sama cena i te same rozmiary), a żadna karta nie ma aktywnej oferty w powiązaniach:
+  // zostawiamy jedną (z największym stanem), resztę ukrywamy — nic nie ginie, to te same dane.
+  const kopia = new Set(produkty.map((p) => `${p.cena}|${[...p.rozmiary].sort().join(",")}`)).size === 1;
+  if (!plan.glowny && kopia && !plan.powod?.includes("sprawdzić")) {
+    const [gl, ...reszta] = [...produkty].sort((a, b) => b.stan - a.stan);
+    Object.assign(plan, { glowny: gl.id, scal: [], nieaktualne: reszta.map((p) => p.id), zostaja: [], powod: undefined });
+  }
   if (!plan.glowny || !(plan.scal.length + plan.nieaktualne.length)) return { ok: true, plan };
   const r = await scalDuble(sb, plan.glowny, [...plan.scal, ...plan.nieaktualne], { nieaktualne: plan.nieaktualne });
   if (!r.ok) return { ...r, plan };
@@ -268,7 +275,9 @@ export async function uporzadkujGrupe(sb: any, ids: string[]): Promise<WynikPorz
 export async function uporzadkujDubleWCzasie(sb: any, koniec: number) {
   const raport = { czas: new Date().toISOString(), grup: 0, uporzadkowane: 0, ukryte: 0, scalone: 0, pominiete: 0, bledy: 0 };
   if (Date.now() > koniec - 8000) return raport;
-  const grupy = await znajdzDuble(sb, { bezOdciskow: true });
+  // Najpierw oczywiste (te same rozmiary i ta sama cena — kopia 1:1), potem reszta.
+  const oczywista = (g: ProduktDubla[]) => new Set(g.map((p) => `${p.cena}|${[...p.rozmiary].sort().join(",")}`)).size === 1;
+  const grupy = (await znajdzDuble(sb, { bezOdciskow: true })).sort((a, b) => Number(oczywista(b)) - Number(oczywista(a)));
   raport.grup = grupy.length;
   const zmienione: string[] = [];
   for (const g of grupy) {

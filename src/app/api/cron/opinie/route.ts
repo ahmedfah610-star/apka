@@ -7,6 +7,7 @@ import { automatycznePrzypomnienia } from "@/lib/przypomnieniaPlatnosci";
 import { scalProdukty, przeklasyfikuj } from "@/lib/allegroImport";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { wykonajNaprawy } from "@/lib/naprawyProduktow";
+import { uporzadkujDubleWCzasie } from "@/lib/duble";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -15,6 +16,7 @@ export const maxDuration = 60;
 // Codzienna prośba o opinię: zamówienia opłacone/wysłane sprzed 7–30 dni,
 // którym jeszcze nie wysłano prośby. Chroniony CRON_SECRET (Vercel Cron).
 export async function GET(req: Request) {
+  const start = Date.now();
   const sekret = process.env.CRON_SECRET;
   if (!sekret) return Response.json({ ok: false, powod: "brak_CRON_SECRET" }, { status: 503 });
   if (req.headers.get("authorization") !== `Bearer ${sekret}`) {
@@ -46,10 +48,13 @@ export async function GET(req: Request) {
   // Rozdzielenie pomieszanych produktów (lista w lib/naprawyProduktow) — po pierwszym razie nic nie robi.
   const naprawy = await wykonajNaprawy(sb).catch((e) => [{ ok: false, produkt: "-", blad: String(e) }]);
 
+  // Duble (ta sama rzecz jako kilka kart) — w tym samym uruchomieniu, ile zmieści się w czasie; resztę dokończy synchronizacja o 21:00.
+  const duble = await uporzadkujDubleWCzasie(sb, start + 30000).catch(() => null);
+
   // Doradca AI: rozmowy trzymamy 30 dni (polityka prywatności). Brak tabeli = nic się nie dzieje.
   await sb.from("asystent_rozmowy").delete().lt("utworzono", new Date(Date.now() - 30 * 86400000).toISOString());
 
-  if (!mailWlaczony()) return Response.json({ ok: true, powod: "brak_maili", scal, przekat, naprawy }, { status: 200 });
+  if (!mailWlaczony()) return Response.json({ ok: true, powod: "brak_maili", scal, przekat, naprawy, duble }, { status: 200 });
 
   const od = new Date(Date.now() - 30 * 86400000).toISOString();
   const doD = new Date(Date.now() - 7 * 86400000).toISOString();
