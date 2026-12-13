@@ -47,7 +47,7 @@ export async function GET(req: Request) {
   try {
     const [wszystkieWpisy, produkty, zOpisami, ok] = await Promise.all([
       listaDoSprawdzenia(sb),
-      wszystkie(sb, "id, nazwa, kolor, cena, rozmiary, zdjecie, ukryty"),
+      wszystkie(sb, "id, nazwa, kolor, cena, rozmiary, zdjecie, ukryty, scalony:poprawki->>scalonyDo"),
       szukajPomieszanych
         ? wszystkie(sb, "id, nazwa, kolor, cena, rozmiary, zdjecia, opis_rozmiary", (q) => q.not("opis_rozmiary", "is", null).eq("ukryty", false))
         : Promise.resolve([] as any[]),
@@ -72,7 +72,9 @@ export async function GET(req: Request) {
     const oferty = wpisy
       .map((w) => {
         const ids = [...new Set([...w.kandydaci, ...(poNazwie.get(norm(w.nazwa)) ?? []).map((p) => String(p.id))])].slice(0, 8);
-        return { ...w, kandydaci: ids.map((id) => poId.get(id)).filter(Boolean).map(opis) };
+        // Scalony dubel (ukryty) → karta, do której go scalono; inne ukryte pomijamy.
+        const docelowe = [...new Set(ids.map((id) => poId.get(id)).filter(Boolean).map((p: any) => (p.ukryty ? (p.scalony ? String(p.scalony) : null) : String(p.id))).filter((x): x is string => !!x))];
+        return { ...w, kandydaci: docelowe.map((id) => poId.get(id)).filter((p: any) => p && !p.ukryty).map(opis) };
       })
       .reverse(); // najnowsze na górze
 

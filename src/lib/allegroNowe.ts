@@ -229,11 +229,13 @@ export async function pobierzPorcje(
 export type WynikDecyzji = { ok: boolean; produkt?: string; blad?: string };
 
 /** Oferta to TEN SAM produkt co `produktId`: powiązanie + brakujący rozmiar. */
-export async function decyzjaTenSam(ofertaId: string, produktId: string): Promise<WynikDecyzji> {
+export async function decyzjaTenSam(ofertaId: string, produktIdWybrany: string): Promise<WynikDecyzji> {
   const sb = sbService();
   if (!sb) return { ok: false, blad: "Brak bazy." };
-  const { data: p } = await sb.from("produkty").select("id").eq("id", produktId).maybeSingle();
+  const { data: p } = await sb.from("produkty").select("id, ukryty, scalony:poprawki->>scalonyDo").eq("id", produktIdWybrany).maybeSingle();
   if (!p) return { ok: false, blad: "Nie ma takiego produktu." };
+  // Scalony dubel (ukryty) — oferta trafia do karty, do której go scalono.
+  const produktId = p.ukryty && p.scalony ? String(p.scalony) : produktIdWybrany;
   const det = await szczegoly(ofertaId);
   const m = mapujOferte({ ...det, id: det?.id ?? ofertaId, name: String(det?.name ?? "") });
   const opisRozmiaru = m.rozmiar ? (m.wiersz.opis_rozmiary as Record<string, string> | null)?.[m.rozmiar] : undefined;
