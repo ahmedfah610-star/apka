@@ -3,7 +3,7 @@ import { sbService } from "@/lib/supabase";
 import { nazwaBezRozmiarow } from "@/lib/allegroImport";
 import { ladnaNazwa } from "@/lib/nazwa";
 import { decyzjaInny, decyzjaTenSam } from "@/lib/allegroNowe";
-import { grupyZdjec, listaDoSprawdzenia, usunZeSprawdzenia } from "@/lib/watpliwe";
+import { grupyZdjec, listaDoSprawdzenia, pominOferte, usunZeSprawdzenia } from "@/lib/watpliwe";
 import { odlaczRozmiary } from "@/lib/rozdzielanie";
 import { propozycjaPodzialu, wykonajPodzial } from "@/lib/rozdzielAllegro";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
@@ -140,6 +140,10 @@ export async function POST(req: Request) {
       const { error } = await sb.from("produkty").update({ ukryty: true }).eq("id", id);
       if (error) return Response.json({ ok: false, blad: error.message }, { status: 400 });
       odswiezPoZmianieStanu([id]);
+      return Response.json({ ok: true });
+    }
+    if (b.akcja === "usun-oferte") {
+      await pominOferte(sb, tekst(b.oferta, 40));
       return Response.json({ ok: true });
     }
     if (b.akcja === "ok") {

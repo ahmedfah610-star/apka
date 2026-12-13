@@ -68,8 +68,28 @@ async function zapisz(sb: any, wpisy: WpisDoSprawdzenia[]): Promise<void> {
     .upsert({ klucz: KLUCZ_DO_SPRAWDZENIA, wartosc: { wpisy: wpisy.slice(-MAX_WPISOW) }, zaktualizowano: new Date().toISOString() });
 }
 
-/** Dopisuje wpisy (ta sama oferta — aktualizacja). Jeden zapis na partię. */
-export async function dodajDoSprawdzenia(sb: any, nowe: Omit<WpisDoSprawdzenia, "czas">[]): Promise<void> {
+/** Oferty usunięte z „Do sprawdzenia” ręcznie — nie wracają przy kolejnych synchronizacjach. */
+export const KLUCZ_POMINIETYCH = "do_sprawdzenia_pominiete";
+
+export async function pominieteOferty(sb: any): Promise<Set<string>> {
+  const { data } = await sb.from("ustawienia").select("wartosc").eq("klucz", KLUCZ_POMINIETYCH).maybeSingle();
+  const ids = (data?.wartosc as { ids?: unknown } | null)?.ids;
+  return new Set(Array.isArray(ids) ? ids.map(String) : []);
+}
+
+/** „Usuń z listy”: oferta znika z kolejki i nie wraca. */
+export async function pominOferte(sb: any, oferta: string): Promise<void> {
+  const ids = await pominieteOferty(sb);
+  ids.add(oferta);
+  await sb.from("ustawienia").upsert({ klucz: KLUCZ_POMINIETYCH, wartosc: { ids: [...ids].slice(-2000) }, zaktualizowano: new Date().toISOString() });
+  await usunZeSprawdzenia(sb, [oferta]);
+}
+
+/** Dopisuje wpisy (ta sama oferta — aktualizacja). Jeden zapis na partię. Pominięte ręcznie — nie wracają. */
+export async function dodajDoSprawdzenia(sb: any, wszystkieNowe: Omit<WpisDoSprawdzenia, "czas">[]): Promise<void> {
+  if (!wszystkieNowe.length) return;
+  const pominiete = await pominieteOferty(sb);
+  const nowe = wszystkieNowe.filter((n) => !pominiete.has(n.oferta));
   if (!nowe.length) return;
   const obecne = await listaDoSprawdzenia(sb);
   const poOfercie = new Map(obecne.map((w) => [w.oferta, w]));

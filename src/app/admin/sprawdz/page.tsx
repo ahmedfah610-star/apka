@@ -77,6 +77,9 @@ function KartaOferty({ o, onGotowe }: { o: Oferta; onGotowe: () => void }) {
         <button type="button" disabled={busy} onClick={() => decyzja({ akcja: "inny", oferta: o.oferta })} className="rounded-lg border-[1.5px] border-ink px-3 py-2 text-[13px] font-bold disabled:opacity-50">
           To inny produkt — dodaj osobno
         </button>
+        <button type="button" disabled={busy} onClick={() => decyzja({ akcja: "usun-oferte", oferta: o.oferta })} className="text-[13px] text-ink-2 underline disabled:opacity-50">
+          Usuń z listy
+        </button>
         {blad ? <span className="text-[13px] font-semibold text-cena">{blad}</span> : null}
       </div>
     </div>
@@ -192,6 +195,9 @@ function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => voi
         <div className="mt-3 flex flex-wrap gap-3">
           <button type="button" disabled={busy} onClick={() => wykonaj({ akcja: "ok", produkt: p.id })} className="rounded-lg border-[1.5px] border-ink px-3 py-2 text-[13px] font-bold disabled:opacity-50">
             To jedna rzecz — OK
+          </button>
+          <button type="button" disabled={busy} onClick={() => wykonaj({ akcja: "ok", produkt: p.id })} className="self-center text-[13px] text-ink-2 underline disabled:opacity-50">
+            Usuń z listy
           </button>
           <button
             type="button"
