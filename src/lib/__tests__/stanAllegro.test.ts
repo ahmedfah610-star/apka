@@ -12,4 +12,8 @@ describe("stan z Allegro", () => {
     expect(sr).toEqual({ XL: 0, XXL: 2, M: 2, "3XL": 4 });
     expect(sprawdzone).toEqual(["XL", "XXL", "3XL"]);
   });
+  it("rozmiar bez żadnej oferty → 0 (stary stan); przy błędzie odczytu — bez zmian", () => {
+    expect(stanyZOfert({ "92": 1, "98": 1 }, [o("98", "ACTIVE", 1)])).toMatchObject({ sr: { "92": 0, "98": 1 }, bezOferty: ["92"] });
+    expect(stanyZOfert({ "92": 1, "98": 1 }, [o("98", "ACTIVE", 1), o("86", "błąd", null, "429")]).sr["92"]).toBe(1);
+  });
 });
