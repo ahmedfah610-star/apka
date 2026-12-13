@@ -14,7 +14,7 @@ const BUDZET_MS = 45000;
 export async function GET(req: Request) {
   const sekret = process.env.CRON_SECRET;
   if (!sekret) return Response.json({ ok: false, powod: "brak_CRON_SECRET" }, { status: 503 });
-  if (req.headers.get("authorization") !== `Bearer ${sekret}`) return Response.json({ ok: false, powod: "brak_dostepu", wersja: 2 }, { status: 401 });
+  if (req.headers.get("authorization") !== `Bearer ${sekret}`) return Response.json({ ok: false, powod: "brak_dostepu", wersja: 3 }, { status: 401 });
   const sb = sbService();
   if (!sb) return Response.json({ ok: false, powod: "brak_bazy" }, { status: 503 });
   if (!allegroSkonfigurowany() || !(await czyPolaczony())) return Response.json({ ok: false, powod: "allegro_niepolaczone" });

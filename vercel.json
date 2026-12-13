@@ -39,6 +39,22 @@
     {
       "path": "/api/cron/duble",
       "schedule": "30 1 * * *"
+    },
+    {
+      "path": "/api/cron/duble",
+      "schedule": "30 10 * * *"
+    },
+    {
+      "path": "/api/cron/duble",
+      "schedule": "30 12 * * *"
+    },
+    {
+      "path": "/api/cron/duble",
+      "schedule": "30 14 * * *"
+    },
+    {
+      "path": "/api/cron/duble",
+      "schedule": "30 16 * * *"
     }
   ]
 }
