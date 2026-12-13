@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Pytanie = { id: string; nazwa: string; kolor: string | null; naZdjeciu: string | null; zgodnosc: number; zdjecia: string[]; cena: number; rozmiary: string[] };
+type Pytanie = { id: string; nazwa: string; kolor: string | null; naZdjeciu: string | null; zgodnosc: number; zdjecia: string[]; cena: number; rozmiary: string[]; oferty: { oferta: string; rozmiar: string | null }[] };
 
 const KOLORY = ["czarny", "szary", "szary (grafitowy)", "biały", "biały (ecru)", "beżowy", "brązowy", "czerwony", "czerwony (bordowy)", "różowy", "fioletowy", "niebieski", "niebieski (granatowy)", "niebieski (błękitny)", "turkusowy", "zielony", "zielony (khaki)", "żółty", "pomarańczowy", "wielokolorowy"];
 const mini = (u: string) => u.replace(/(https:\/\/a\.allegroimg\.com\/)(original|s\d+)\//, "$1s360/");
@@ -42,6 +42,17 @@ function Karta({ q, onGotowe }: { q: Pytanie; onGotowe: () => void }) {
       </a>
       <p className="mt-0.5 text-[13px] text-ink-2">
         {q.cena} zł · rozm. {q.rozmiary.join(", ") || "—"}
+      </p>
+      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
+        {q.oferty.length ? (
+          q.oferty.map((o) => (
+            <a key={o.oferta} href={`https://allegro.pl/oferta/${o.oferta}`} target="_blank" rel="noreferrer" className="font-semibold text-akcent underline">
+              Oferta na Allegro{o.rozmiar ? ` (rozm. ${o.rozmiar})` : ""} ↗
+            </a>
+          ))
+        ) : (
+          <span className="text-ink-2">brak powiązanej oferty Allegro</span>
+        )}
       </p>
       <p className="mt-1 text-[14px]">
         W opisie: <strong>{q.kolor ?? "—"}</strong> · na zdjęciu wygląda na: <strong>{q.naZdjeciu ?? "?"}</strong>{" "}

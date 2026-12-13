@@ -17,6 +17,12 @@ export async function GET() {
   const ids = pytania.map((p) => p.id);
   const { data } = ids.length ? await sb.from("produkty").select("id, nazwa, kolor, zdjecie, zdjecia, cena, rozmiary, ukryty, poprawki").in("id", ids) : { data: [] };
   const poId = new Map(((data ?? []) as any[]).map((p) => [String(p.id), p]));
+  // Oferty Allegro produktu — link do weryfikacji koloru u źródła.
+  const oferty = new Map<string, { oferta: string; rozmiar: string | null }[]>();
+  if (ids.length) {
+    const { data: of } = await sb.from("allegro_oferty").select("oferta_id, produkt_id, rozmiar").in("produkt_id", ids).limit(2000);
+    for (const o of (of ?? []) as any[]) oferty.set(String(o.produkt_id), [...(oferty.get(String(o.produkt_id)) ?? []), { oferta: String(o.oferta_id), rozmiar: o.rozmiar ?? null }]);
+  }
   const lista = pytania
     .map((q) => {
       const p = poId.get(q.id);
@@ -28,6 +34,7 @@ export async function GET() {
         zdjecia: ((p.zdjecia ?? []) as string[]).filter(Boolean).slice(0, 4),
         cena: Number(p.cena) || 0,
         rozmiary: ((p.rozmiary ?? []) as unknown[]).map(String),
+        oferty: oferty.get(q.id) ?? [],
       };
     })
     .filter(Boolean);
