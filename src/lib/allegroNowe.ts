@@ -6,7 +6,7 @@ import { sbService } from "@/lib/supabase";
 import { powiadomOOdblokowaniu } from "@/lib/restock";
 import { BAZA_URL } from "@/lib/seo";
 import { indeksZdjec, tenSamProdukt } from "@/lib/tenSamProdukt";
-import { dodajDoSprawdzenia, pewneDopasowanie, usunZeSprawdzenia, zdjeciaDoPodgladu, zdjeciaProduktu, type WpisDoSprawdzenia } from "@/lib/watpliwe";
+import { pominieteOferty, dodajDoSprawdzenia, pewneDopasowanie, usunZeSprawdzenia, zdjeciaDoPodgladu, zdjeciaProduktu, type WpisDoSprawdzenia } from "@/lib/watpliwe";
 import { dodajRozdzielone } from "@/lib/rozdzieloneProdukty";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 
@@ -50,7 +50,12 @@ export async function kandydaciDoPobrania(): Promise<{ aktywne: number; kandydac
       .filter((p) => p.produkt_id && ids.has(p.produkt_id))
       .map((p) => p.oferta_id),
   );
-  return { aktywne: oferty.length, kandydaci: oferty.filter((o) => !powiazane.has(o.id)).map((o) => ({ id: o.id, nazwa: String(o.name ?? "") })) };
+  // Oferty usunięte z „Do sprawdzenia” przyciskiem „Usuń z listy” — nie wracają jako nowe.
+  const pominiete = await pominieteOferty(sb);
+  return {
+    aktywne: oferty.length,
+    kandydaci: oferty.filter((o) => !powiazane.has(o.id) && !pominiete.has(o.id)).map((o) => ({ id: o.id, nazwa: String(o.name ?? "") })),
+  };
 }
 
 /** Przetwarza porcję ofert (do ~15, mieści się w limicie funkcji). */

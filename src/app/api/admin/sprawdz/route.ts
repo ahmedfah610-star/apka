@@ -55,10 +55,12 @@ export async function GET(req: Request) {
     ]);
     // Oferta już przypisana do produktu (decyzja, podział, scalenie) — znika z kolejki na stałe.
     const przypisane = new Set<string>();
+    const poIdWszystkich = new Set(produkty.map((p) => String(p.id)));
     const idOfert = wszystkieWpisy.map((w) => w.oferta);
     for (let i = 0; i < idOfert.length; i += 200) {
-      const { data } = await sb.from("allegro_oferty").select("oferta_id").in("oferta_id", idOfert.slice(i, i + 200)).not("produkt_id", "is", null);
-      for (const r of (data ?? []) as { oferta_id: string }[]) przypisane.add(String(r.oferta_id));
+      const { data } = await sb.from("allegro_oferty").select("oferta_id, produkt_id").in("oferta_id", idOfert.slice(i, i + 200)).not("produkt_id", "is", null);
+      // Tylko przypisanie do ISTNIEJĄCEGO produktu się liczy (tak samo jak przy pobieraniu nowych ofert).
+      for (const r of (data ?? []) as { oferta_id: string; produkt_id: string }[]) if (poIdWszystkich.has(String(r.produkt_id))) przypisane.add(String(r.oferta_id));
     }
     if (przypisane.size) await usunZeSprawdzenia(sb, [...przypisane]);
     const wpisy = wszystkieWpisy.filter((w) => !przypisane.has(w.oferta));
