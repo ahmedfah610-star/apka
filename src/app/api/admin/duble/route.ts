@@ -1,7 +1,7 @@
 import { czyAdmin, odmowa } from "@/lib/adminAuth";
 import { sbService } from "@/lib/supabase";
 import { allegroSkonfigurowany, czyPolaczony } from "@/lib/allegro";
-import { ofertyNaAllegro, oznaczNieDuble, scalDuble, uporzadkujGrupe, znajdzDuble } from "@/lib/duble";
+import { cofnijScalenie, dodajGrupeDoDecyzji, ofertyNaAllegro, oznaczNieDuble, scalDuble, uporzadkujGrupe, znajdzDuble } from "@/lib/duble";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { cenaZAllegro } from "@/lib/cenaAllegro";
 
@@ -54,6 +54,17 @@ export async function POST(req: Request) {
       const r = await uporzadkujGrupe(sb, ids); // ze stanem i ceną z Allegro
       if (r.ok && r.plan?.glowny) odswiezPoZmianieStanu(ids);
       return Response.json(r, { status: r.ok ? 200 : 400 });
+    }
+    if (b.akcja === "cofnij") {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const c = (b as any).cofnij;
+      const r = await cofnijScalenie(sb, c);
+      if (r.ok) odswiezPoZmianieStanu([c.glowny, c.dubel]);
+      return Response.json(r, { status: r.ok ? 200 : 400 });
+    }
+    if (b.akcja === "do-decyzji") {
+      await dodajGrupeDoDecyzji(sb, lista(b.ids));
+      return Response.json({ ok: true });
     }
     if (b.akcja === "nie-duble") {
       await oznaczNieDuble(sb, lista(b.ids));

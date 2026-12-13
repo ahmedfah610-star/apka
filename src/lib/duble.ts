@@ -23,6 +23,7 @@ export type ProduktDubla = {
   zdjecie: string | null;
   zdjecia: string[];
   stan: number;
+  reczna?: boolean; // grupa „do decyzji” (podobne, nie identyczne) — automat jej nie scala
 };
 
 /** Do jakiej różnicy odcisku uznajemy dwa zdjęcia główne za to samo zdjęcie (ostrożniej niż przy ofertach). */
@@ -115,8 +116,16 @@ export async function znajdzDuble(sb: any, opcje: { bezOdciskow?: boolean } = {}
     const wyn = await Promise.all(czesc.map(odcisk));
     czesc.forEach((u, k) => odciski.set(u, wyn[k]));
   }
+  // Grupy dodane do decyzji ręcznie (widoczne produkty, których nie ma już w grupach automatycznych).
+  const { data: rec } = await sb.from("ustawienia").select("wartosc").eq("klucz", KLUCZ_DUBLE_RECZNE).maybeSingle();
+  const poId = new Map(produkty.map((p) => [p.id, p]));
+  const auto = grupujDuble(produkty, odciski);
+  const wAuto = new Set(auto.flat().map((p) => p.id));
+  const reczne = (((rec?.wartosc as { grupy?: string[][] } | null)?.grupy ?? []) as string[][])
+    .map((g) => g.map((id) => poId.get(id)).filter((p): p is ProduktDubla => !!p && !wAuto.has(p.id)).map((p) => ({ ...p, reczna: true })))
+    .filter((g) => g.length > 1);
   // Grupa oznaczona „to nie duble” (wszystkie jej produkty) — pomijamy.
-  return grupujDuble(produkty, odciski).filter((g) => !g.every((p) => nieDuble.has(p.id)));
+  return [...reczne, ...auto].filter((g) => !g.every((p) => nieDuble.has(p.id)));
 }
 
 export type OfertaNaAllegro = { oferta: string; rozmiar: string | null; status: string; sztuk: number | null; cena: number | null; blad?: string };
@@ -282,6 +291,7 @@ export async function uporzadkujDubleWCzasie(sb: any, koniec: number) {
   const zmienione: string[] = [];
   for (const g of grupy) {
     if (Date.now() > koniec - 5000) break;
+    if (g.some((p) => p.reczna)) continue; // podobne, nie identyczne — decyzja w panelu
     const r = await uporzadkujGrupe(sb, g.map((p) => p.id)).catch(() => null);
     if (!r?.ok) {
       raport.bledy++;
@@ -302,4 +312,43 @@ export async function uporzadkujDubleWCzasie(sb: any, koniec: number) {
   }
   await sb.from("ustawienia").upsert({ klucz: "duble_raport", wartosc: raport, zaktualizowano: new Date().toISOString() });
   return raport;
+}
+
+/* ---------- Cofnięcie scalenia + grupy do decyzji dodane ręcznie ---------- */
+
+type StanKarty = { rozmiary: string[]; stan_rozmiary: Record<string, number> | null };
+const stanZKarty = (k: StanKarty) => ({
+  rozmiary: k.rozmiary,
+  stan_rozmiary: k.stan_rozmiary,
+  stan: Object.values(k.stan_rozmiary ?? {}).reduce((s, v) => s + (Number(v) || 0), 0),
+});
+
+/** Cofa scalenie: dubel znów widoczny (bez przekierowania), jego oferty wracają do niego, obie karty mają rozmiary i stany sprzed scalenia. */
+export async function cofnijScalenie(
+  sb: any,
+  o: { glowny: string; dubel: string; oferty: string[]; glownyPrzed: StanKarty; dubelPrzed: StanKarty },
+): Promise<{ ok: boolean; blad?: string }> {
+  const { data: d } = await sb.from("produkty").select("id, poprawki").eq("id", o.dubel).maybeSingle();
+  if (!d) return { ok: false, blad: "Nie ma dubla." };
+  const pop = d.poprawki && typeof d.poprawki === "object" ? { ...d.poprawki } : {};
+  delete pop.scalonyDo;
+  const e1 = (await sb.from("produkty").update({ ukryty: false, poprawki: Object.keys(pop).length ? pop : null, ...stanZKarty(o.dubelPrzed) }).eq("id", o.dubel)).error;
+  if (e1) return { ok: false, blad: e1.message };
+  if (o.oferty.length) {
+    const e2 = (await sb.from("allegro_oferty").update({ produkt_id: o.dubel }).in("oferta_id", o.oferty)).error;
+    if (e2) return { ok: false, blad: e2.message };
+  }
+  const e3 = (await sb.from("produkty").update(stanZKarty(o.glownyPrzed)).eq("id", o.glowny)).error;
+  if (e3) return { ok: false, blad: e3.message };
+  return { ok: true };
+}
+
+export const KLUCZ_DUBLE_RECZNE = "duble_reczne";
+
+/** Grupa „może dubel” do decyzji w panelu (np. te same zdjęcia, ale inna nazwa koloru). */
+export async function dodajGrupeDoDecyzji(sb: any, ids: string[]): Promise<void> {
+  const { data } = await sb.from("ustawienia").select("wartosc").eq("klucz", KLUCZ_DUBLE_RECZNE).maybeSingle();
+  const grupy: string[][] = ((data?.wartosc as { grupy?: string[][] } | null)?.grupy ?? []).filter((g) => !g.every((x) => ids.includes(x)));
+  grupy.push([...new Set(ids)]);
+  await sb.from("ustawienia").upsert({ klucz: KLUCZ_DUBLE_RECZNE, wartosc: { grupy }, zaktualizowano: new Date().toISOString() });
 }

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { LinkiProduktow, type Link } from "@/components/LinkiProduktow";
 
-type Prod = { id: string; nazwa: string; kolor: string | null; cena: number; rozmiary: string[]; zdjecie: string | null; zdjecia: string[]; stan: number };
+type Prod = { reczna?: boolean; id: string; nazwa: string; kolor: string | null; cena: number; rozmiary: string[]; zdjecie: string | null; zdjecia: string[]; stan: number };
 type Oferta = { oferta: string; rozmiar: string | null; status: string; sztuk: number | null; cena: number | null; blad?: string };
 
 const mini = (u: string | null | undefined) => (u ? u.replace(/(https:\/\/a\.allegroimg\.com\/)(original|s\d+)\//, "$1s180/") : "");
@@ -87,6 +87,9 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
   return (
     <div className="rounded-xl border border-linia bg-white p-4">
       {uwaga ? <p className="mb-1 text-[13px] font-semibold text-akcent">Automatycznie: {uwaga}</p> : null}
+      {g.some((p) => p.reczna) ? (
+        <p className="mb-1 text-[13px] font-semibold text-akcent">Do Twojej decyzji: podobne zdjęcia, ale nie identyczne (np. inna nazwa koloru) — automat tego nie scala.</p>
+      ) : null}
       <p className="mb-2 text-[13px] text-ink-2">
         {g.length} produkty — ten sam kolor i to samo zdjęcie główne.{" "}
         {ceny ? <strong className="text-cena">Różne ceny — po scaleniu sklep ustawi cenę z aktywnych ofert na Allegro.</strong> : null}
@@ -196,7 +199,7 @@ export default function Duble() {
 
   // „Uporządkuj automatycznie”: grupa po grupie (każda to kilka zapytań do Allegro).
   async function uporzadkujWszystkie() {
-    const lista = [...widoczne];
+    const lista = widoczne.filter((g) => !g.some((p) => p.reczna)); // „do decyzji” tylko ręcznie
     const st = { i: 0, n: lista.length, ukryte: 0, scalone: 0, zostalo: 0, bledy: 0, koniec: false };
     setAuto({ ...st });
     for (const g of lista) {
