@@ -5,6 +5,7 @@ import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { sbService, supabaseWlaczony } from "@/lib/supabase";
 import { slugProduktu } from "@/lib/adresProduktu";
 import { cenaZAllegro } from "@/lib/cenaAllegro";
+import { stanZAllegro } from "@/lib/stanAllegro";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -31,6 +32,12 @@ export async function POST(req: Request) {
   }
   if (!allegroSkonfigurowany() || !(await czyPolaczony())) {
     return Response.json({ ok: false, blad: "Sklep nie jest teraz połączony z Allegro — połącz ponownie w panelu (Allegro)." }, { status: 409 });
+  }
+  // „Stan z Allegro”: ilości z ofert od razu (bez czekania na synchronizację).
+  if (akcja === "stan") {
+    const r = await stanZAllegro(sb, id);
+    if (r.ok) await odswiez();
+    return Response.json(r, { status: r.ok ? 200 : 400 });
   }
   // „Cena z Allegro”: cena aktywnych ofert produktu.
   if (akcja === "cena") {

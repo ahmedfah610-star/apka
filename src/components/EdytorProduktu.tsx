@@ -93,6 +93,27 @@ export function EdytorProduktu({
       (d.zmieniono ? `✓ ${d.bylo} → ${d.cena} zł (zapisane)` : d.cena != null ? `✓ zgodna z Allegro (${d.cena} zł)` : "bez zmian") + (d.uwaga ? ` · ${d.uwaga}` : ""),
     );
   }
+  // „Stan z Allegro”: ilości z ofert od razu (zapisuje się i wpisuje w pola ilości).
+  const [stanInfo, setStanInfo] = useState<{ tekst: string; blad?: boolean; lista?: string[] }>({ tekst: "" });
+  async function stanZAllegro() {
+    setStanInfo({ tekst: "…" });
+    type O = { oferta: string; rozmiar: string | null; status: string; sztuk: number | null; cena: number | null; blad?: string };
+    const res = await fetch("/api/admin/allegro-opis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: produkt.id, akcja: "stan" }) }).catch(() => null);
+    const d = (await res?.json().catch(() => ({}))) as { ok?: boolean; blad?: string; przed?: Record<string, number>; po?: Record<string, number>; oferty?: O[]; powiazano?: number } | undefined;
+    const lista = (d?.oferty ?? []).map(
+      (o) =>
+        `Oferta nr ${o.oferta} (rozm. ${o.rozmiar ?? "—"}): ${o.blad ? o.blad : o.status === "ACTIVE" ? `aktywna, ${o.sztuk ?? "?"} szt.` : o.status === "ENDED" ? "zakończona → 0" : `${o.status} → 0`}`,
+    );
+    if (!d?.ok) return setStanInfo({ tekst: d?.blad || "Nie udało się.", blad: true, lista });
+    const po = d.po ?? {};
+    setStany((s) => ({ ...s, ...po }));
+    setRozmiary((r) => [...new Set([...r, ...Object.keys(po)])]);
+    const zmiany = Object.keys(po).filter((r) => (d.przed?.[r] ?? 0) !== po[r]).map((r) => `${r}: ${d.przed?.[r] ?? 0} → ${po[r]}`);
+    setStanInfo({
+      tekst: (d.powiazano ? `Powiązano ${d.powiazano} ofert. ` : "") + (zmiany.length ? `✓ Stan z Allegro zapisany — ${zmiany.join(", ")}` : "✓ Stan zgodny z Allegro — bez zmian"),
+      lista,
+    });
+  }
   async function pobierzOpisAllegro() {
     setOpisAllegro({ etap: "trwa", tekst: "Pobieram opis z Allegro…" });
     type Raport = { oferta: string; rozmiar: string | null; ok: boolean; blad?: string };
@@ -546,7 +567,26 @@ export function EdytorProduktu({
 
             {maRozmiary ? (
               <div className="mt-3">
-                <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-ink-2">Rozmiary i ilości</p>
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-2">Rozmiary i ilości</p>
+                  {!nowy && produkt.id.startsWith("al-") ? (
+                    <button type="button" onClick={stanZAllegro} disabled={stanInfo.tekst === "…"} className="text-[12px] font-semibold text-ink underline disabled:opacity-50">
+                      ↻ Stan z Allegro
+                    </button>
+                  ) : null}
+                </div>
+                {stanInfo.tekst && stanInfo.tekst !== "…" ? (
+                  <div className={`mb-2 text-[12.5px] ${stanInfo.blad ? "text-cena" : "text-ink"}`}>
+                    <p className="font-semibold">{stanInfo.tekst}</p>
+                    {stanInfo.lista?.length ? (
+                      <ul className="mt-0.5 list-disc pl-5 text-ink-2">
+                        {stanInfo.lista.map((t) => (
+                          <li key={t}>{t}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                ) : null}
                 <div className="flex flex-wrap gap-2">
                   {rozmiary.map((r) => (
                     <div key={r} className="flex items-center gap-1.5 border border-linia-2 bg-white px-2.5 py-1.5">
