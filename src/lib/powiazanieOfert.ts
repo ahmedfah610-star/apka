@@ -24,7 +24,7 @@ export type WynikPowiazania = {
 /** Czy nazwa oferty to nazwa produktu (bez rozmiarów, wielkości liter i ozdobników). */
 export const taSamaNazwa = (oferta: string, produkt: string) => !!norm(oferta) && norm(oferta) === norm(produkt);
 
-export async function powiazZAllegro(sb: any, produktId: string): Promise<WynikPowiazania> {
+export async function powiazZAllegro(sb: any, produktId: string, aktywneGotowe?: any[]): Promise<WynikPowiazania> {
   const pusty = { powiazane: [], uInnych: [], kandydatow: 0 };
   const { data: p } = await sb.from("produkty").select("id, nazwa, zdjecie, zdjecia").eq("id", produktId).maybeSingle();
   if (!p) return { ok: false, blad: "Nie ma takiego produktu.", ...pusty };
@@ -34,7 +34,7 @@ export async function powiazZAllegro(sb: any, produktId: string): Promise<WynikP
 
   let aktywne: any[];
   try {
-    aktywne = await wszystkieAktywne();
+    aktywne = aktywneGotowe ?? (await wszystkieAktywne());
   } catch (e) {
     return { ok: false, blad: e instanceof Error ? e.message.slice(0, 200) : "Nie udało się pobrać ofert z Allegro.", ...pusty };
   }
@@ -73,5 +73,30 @@ export async function powiazZAllegro(sb: any, produktId: string): Promise<WynikP
     if (error) return { ...wynik, ok: false, blad: error.message };
     wynik.powiazane.push({ oferta: id, rozmiar });
   }
+  return wynik;
+}
+
+/** Widoczne produkty z Allegro ze stanem > 0, które nie mają żadnej powiązanej oferty (stan nie jest synchronizowany). */
+export async function produktyBezOfert(sb: any): Promise<{ id: string; nazwa: string; kolor: string | null; stan: number; rozmiary: string[] }[]> {
+  const produkty: any[] = [];
+  for (let od = 0; od < 20000; od += 1000) {
+    const { data } = await sb.from("produkty").select("id, nazwa, kolor, stan, rozmiary").like("id", "al-%").eq("ukryty", false).gt("stan", 0).order("id").range(od, od + 999);
+    produkty.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  const z = new Set<string>();
+  for (let od = 0; od < 50000; od += 1000) {
+    const { data } = await sb.from("allegro_oferty").select("produkt_id").not("produkt_id", "is", null).order("oferta_id").range(od, od + 999);
+    for (const r of data ?? []) z.add(String(r.produkt_id));
+    if ((data ?? []).length < 1000) break;
+  }
+  return produkty.filter((p) => !z.has(String(p.id))).map((p) => ({ id: String(p.id), nazwa: String(p.nazwa), kolor: p.kolor ?? null, stan: Number(p.stan) || 0, rozmiary: (p.rozmiary ?? []).map(String) }));
+}
+
+/** Powiązanie wielu produktów naraz (jedna lista aktywnych ofert z Allegro na całą partię). */
+export async function powiazWiele(sb: any, ids: string[]): Promise<Record<string, WynikPowiazania>> {
+  const aktywne = await wszystkieAktywne();
+  const wynik: Record<string, WynikPowiazania> = {};
+  for (const id of ids.slice(0, 25)) wynik[id] = await powiazZAllegro(sb, id, aktywne);
   return wynik;
 }

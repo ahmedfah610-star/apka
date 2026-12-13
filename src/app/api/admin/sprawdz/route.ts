@@ -9,7 +9,7 @@ import { propozycjaPodzialu, wykonajPodzial } from "@/lib/rozdzielAllegro";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { ZNALEZIONE_PRZY_PRZEGLADZIE } from "@/lib/naprawyProduktow";
 import { linkiProduktow } from "@/lib/linkiProduktow";
-import { powiazZAllegro } from "@/lib/powiazanieOfert";
+import { powiazWiele, powiazZAllegro, produktyBezOfert } from "@/lib/powiazanieOfert";
 import { allegroSkonfigurowany, czyPolaczony } from "@/lib/allegro";
 import { rozdzieloneId } from "@/lib/rozdzieloneProdukty";
 
@@ -133,6 +133,24 @@ export async function POST(req: Request) {
       if (!allegroSkonfigurowany() || !(await czyPolaczony())) return Response.json({ ok: false, blad: "Sklep nie jest połączony z Allegro." }, { status: 409 });
       const r = await powiazZAllegro(sb, tekst(b.produkt, 80));
       return Response.json(r, { status: r.ok ? 200 : 400 });
+    }
+    // Produkty ze stanem, ale bez żadnej powiązanej oferty (stan nie jest synchronizowany) — lista i powiązanie partiami.
+    if (b.akcja === "bez-ofert") return Response.json({ ok: true, produkty: await produktyBezOfert(sb) });
+    if (b.akcja === "powiaz-wiele") {
+      if (!allegroSkonfigurowany() || !(await czyPolaczony())) return Response.json({ ok: false, blad: "Sklep nie jest połączony z Allegro." }, { status: 409 });
+      const ids = Array.isArray(b.ids) ? b.ids.map((x: unknown) => tekst(x, 80)).filter(Boolean) : [];
+      return Response.json({ ok: true, wyniki: await powiazWiele(sb, ids) });
+    }
+    // Stan 0 dla produktu, którego nie ma na Allegro (żadnej oferty) — strona zostaje, kupić się nie da.
+    if (b.akcja === "zeruj") {
+      const id = tekst(b.produkt, 80);
+      const { data: p } = await sb.from("produkty").select("rozmiary").eq("id", id).maybeSingle();
+      if (!p) return Response.json({ ok: false, blad: "Nie ma takiego produktu." }, { status: 400 });
+      const roz = ((p.rozmiary ?? []) as unknown[]).map(String);
+      const { error } = await sb.from("produkty").update({ stan: 0, stan_rozmiary: roz.length ? Object.fromEntries(roz.map((r) => [r, 0])) : null }).eq("id", id);
+      if (error) return Response.json({ ok: false, blad: error.message }, { status: 400 });
+      odswiezPoZmianieStanu([id]);
+      return Response.json({ ok: true });
     }
     // Nieaktualny produkt (brak aktywnej oferty na Allegro) — ukrycie w sklepie.
     if (b.akcja === "ukryj") {
