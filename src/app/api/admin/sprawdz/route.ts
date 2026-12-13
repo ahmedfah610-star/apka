@@ -38,15 +38,19 @@ async function wszystkie(sb: any, kolumny: string, filtr?: (q: any) => any): Pro
   return wynik;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   if (!czyAdmin()) return odmowa();
+  // Szukanie pomieszanych czyta opisy rozmiarów WSZYSTKICH produktów (kilka MB z bazy) — tylko na kliknięcie.
+  const szukajPomieszanych = new URL(req.url).searchParams.get("pomieszane") === "1";
   const sb = sbService();
   if (!sb) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 503 });
   try {
     const [wszystkieWpisy, produkty, zOpisami, ok] = await Promise.all([
       listaDoSprawdzenia(sb),
       wszystkie(sb, "id, nazwa, kolor, cena, rozmiary, zdjecie, ukryty"),
-      wszystkie(sb, "id, nazwa, kolor, cena, rozmiary, zdjecia, opis_rozmiary", (q) => q.not("opis_rozmiary", "is", null).eq("ukryty", false)),
+      szukajPomieszanych
+        ? wszystkie(sb, "id, nazwa, kolor, cena, rozmiary, zdjecia, opis_rozmiary", (q) => q.not("opis_rozmiary", "is", null).eq("ukryty", false))
+        : Promise.resolve([] as any[]),
       sb.from("ustawienia").select("wartosc").eq("klucz", KLUCZ_OK).maybeSingle(),
     ]);
     // Oferta już przypisana do produktu (decyzja, podział, scalenie) — znika z kolejki na stałe.
@@ -75,7 +79,7 @@ export async function GET() {
     const zrobione = await rozdzieloneId(sb);
     // Znalezione przy przeglądzie zdjęć (także te bez zdjęć w opisach rozmiarów) — zawsze na liście.
     const znane = new Set(ZNALEZIONE_PRZY_PRZEGLADZIE);
-    const brakujace = ZNALEZIONE_PRZY_PRZEGLADZIE.filter((id) => !zOpisami.some((p) => p.id === id));
+    const brakujace = szukajPomieszanych ? ZNALEZIONE_PRZY_PRZEGLADZIE.filter((id) => !zOpisami.some((p) => p.id === id)) : [];
     const dodatkowe = brakujace.length
       ? ((await sb.from("produkty").select("id, nazwa, kolor, cena, rozmiary, zdjecia, opis_rozmiary").in("id", brakujace).eq("ukryty", false)).data ?? [])
       : [];
@@ -88,7 +92,7 @@ export async function GET() {
 
     // Linki do wszystkich rozdzielonych produktów (widoczne w sklepie).
     const rozdzielone = (await linkiProduktow(sb, [...zrobione])).filter((l) => !l.ukryty).sort((a, b) => a.nazwa.localeCompare(b.nazwa, "pl"));
-    return Response.json({ ok: true, oferty, pomieszane, rozdzielone }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ ok: true, oferty, pomieszane, rozdzielone, pomieszaneSprawdzone: szukajPomieszanych }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return Response.json({ ok: false, blad: e instanceof Error ? e.message : "Błąd" }, { status: 500 });
   }

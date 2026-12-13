@@ -121,6 +121,9 @@ export function doRzedu(p: Produkt): Record<string, unknown> {
 // gigantyczna i się urywa. Ciężkie pola pobieramy tylko dla jednego produktu.
 const KOLUMNY_KATALOG =
   "id, nazwa, cena, kategoria, wiek, wiek_label, badge, rozmiary, zdjecie, zdjecia, opis, kolor, stan, stan_rozmiary, ukryty, hue, created_at, poprawki";
+// Strona produktu: katalog + opisy HTML. BEZ `allegro_surowe` (surowa kopia oferty z Allegro, kilkanaście KB
+// na wiersz) — select("*") ciągnął ją przy każdym odświeżeniu karty i to był główny transfer z bazy.
+const KOLUMNY_PELNE = KOLUMNY_KATALOG + ", opis_html, opis_rozmiary";
 
 /** Katalog widoczny w sklepie (bez wyłączonych ofert). */
 // Tag pamięci podręcznej katalogu — czyszczony po każdej zmianie stanów/produktów (lib/rewalidacja).
@@ -243,7 +246,7 @@ export async function produktyPelneDb(ids: string[]): Promise<Produkt[]> {
   if (supabaseWlaczony()) {
     const sb = sbService() ?? sbAnon();
     if (sb) {
-      const { data, error } = await sb.from("produkty").select("*").in("id", unikalne).eq("ukryty", false);
+      const { data, error } = await sb.from("produkty").select(KOLUMNY_PELNE).in("id", unikalne).eq("ukryty", false);
       if (!error && data) return data.map(zRzedu);
     }
   }
@@ -254,7 +257,7 @@ export async function znajdzProduktDb(id: string): Promise<Produkt | null> {
   if (supabaseWlaczony()) {
     const sb = sbService() ?? sbAnon();
     if (sb) {
-      const { data } = await sb.from("produkty").select("*").eq("id", id).maybeSingle();
+      const { data } = await sb.from("produkty").select(KOLUMNY_PELNE).eq("id", id).maybeSingle();
       if (data) return zRzedu(data);
     }
   }

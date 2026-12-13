@@ -83,7 +83,7 @@ export async function znajdzDuble(sb: any, opcje: { bezOdciskow?: boolean } = {}
   for (let od = 0; od < 20000; od += 1000) {
     const { data, error } = await sb
       .from("produkty")
-      .select("id, nazwa, kolor, cena, rozmiary, zdjecie, zdjecia, stan, poprawki")
+      .select("id, nazwa, kolor, cena, rozmiary, zdjecie, zdjecia, stan, pop_nazwa:poprawki->>nazwa, pop_kolor:poprawki->>kolor")
       .like("id", "al-%")
       .eq("ukryty", false)
       .order("id")
@@ -94,8 +94,8 @@ export async function znajdzDuble(sb: any, opcje: { bezOdciskow?: boolean } = {}
   }
   const produkty: ProduktDubla[] = wiersze.map((r) => ({
     id: String(r.id),
-    nazwa: String(r.poprawki?.nazwa ?? r.nazwa ?? ""),
-    kolor: (r.poprawki?.kolor ?? r.kolor ?? null) as string | null,
+    nazwa: String(r.pop_nazwa ?? r.nazwa ?? ""),
+    kolor: (r.pop_kolor ?? r.kolor ?? null) as string | null,
     cena: Number(r.cena) || 0,
     rozmiary: ((r.rozmiary ?? []) as unknown[]).map(String),
     zdjecie: r.zdjecie ?? null,

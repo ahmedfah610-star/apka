@@ -294,7 +294,16 @@ function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => voi
 }
 
 export default function DoSprawdzenia() {
-  const [d, setD] = useState<{ oferty: Oferta[]; pomieszane: Pomieszany[]; rozdzielone?: Link[] } | null>(null);
+  const [d, setD] = useState<{ oferty: Oferta[]; pomieszane: Pomieszany[]; rozdzielone?: Link[]; pomieszaneSprawdzone?: boolean } | null>(null);
+  const [szukam, setSzukam] = useState(false);
+  const szukajPomieszanych = () => {
+    setSzukam(true);
+    fetch("/api/admin/sprawdz?pomieszane=1")
+      .then((r) => r.json())
+      .then((x) => (x.ok ? setD(x) : setBlad(x.blad || "Nie udało się wczytać.")))
+      .catch(() => setBlad("Nie udało się wczytać."))
+      .finally(() => setSzukam(false));
+  };
   const [blad, setBlad] = useState("");
   useEffect(() => {
     fetch("/api/admin/sprawdz")
@@ -327,13 +336,20 @@ export default function DoSprawdzenia() {
               <LinkiProduktow linki={d.rozdzielone} />
             </details>
           ) : null}
-          <h2 className="mb-1 text-[18px] font-bold">Możliwie pomieszane produkty ({d.pomieszane.length})</h2>
+          <div className="mb-1 flex flex-wrap items-center gap-3">
+            <h2 className="text-[18px] font-bold">Możliwie pomieszane produkty{d.pomieszaneSprawdzone ? ` (${d.pomieszane.length})` : ""}</h2>
+            {!d.pomieszaneSprawdzone ? (
+              <button type="button" disabled={szukam} onClick={szukajPomieszanych} className="rounded-lg border-[1.5px] border-ink px-3 py-1.5 text-[13px] font-bold disabled:opacity-50">
+                {szukam ? "Szukam…" : "Szukaj pomieszanych"}
+              </button>
+            ) : null}
+          </div>
           <p className="mb-3 text-[13px] text-ink-2">
             Rozmiary tego samego produktu mają w opisach zupełnie różne zdjęcia. Często to po prostu osobne zdjęcia każdego rozmiaru (wtedy „OK”), ale bywa, że to różne rzeczy pod jednym
             produktem (wtedy „Rozdziel” — każda rzecz z Allegro staje się osobnym produktem, jej rozmiary razem).
           </p>
           <div className="flex flex-col gap-3">
-            {d.pomieszane.length ? d.pomieszane.map((p) => <KartaPomieszanego key={p.id} p={p} onGotowe={() => usunProdukt(p.id)} />) : <p className="text-[14px] text-ink-2">✓ Nic do sprawdzenia.</p>}
+            {!d.pomieszaneSprawdzone ? <p className="text-[14px] text-ink-2">Kliknij „Szukaj pomieszanych”, żeby sprawdzić (czyta opisy wszystkich produktów — robimy to tylko na żądanie).</p> : d.pomieszane.length ? d.pomieszane.map((p) => <KartaPomieszanego key={p.id} p={p} onGotowe={() => usunProdukt(p.id)} />) : <p className="text-[14px] text-ink-2">✓ Nic do sprawdzenia.</p>}
           </div>
         </>
       ) : null}
