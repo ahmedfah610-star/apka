@@ -176,6 +176,7 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
 
 export default function Duble() {
   const [grupy, setGrupy] = useState<Prod[][] | null>(null);
+  const [raport, setRaport] = useState<{ czas: string; grup: number; uporzadkowane: number; ukryte: number; scalone: number; pominiete: number; bledy: number } | null>(null);
   const [blad, setBlad] = useState("");
   const [tylkoSpodnie, setTylkoSpodnie] = useState(false);
   const [uwagi, setUwagi] = useState<Record<string, string>>({});
@@ -183,7 +184,11 @@ export default function Duble() {
   useEffect(() => {
     fetch("/api/admin/duble")
       .then((r) => r.json())
-      .then((x) => (x.ok ? setGrupy(x.grupy) : setBlad(x.blad || "Nie udało się wczytać.")))
+      .then((x) => {
+        if (!x.ok) return setBlad(x.blad || "Nie udało się wczytać.");
+        setGrupy(x.grupy);
+        setRaport(x.raport ?? null);
+      })
       .catch(() => setBlad("Nie udało się wczytać."));
   }, []);
   const widoczne = useMemo(() => (grupy ?? []).filter((g) => !tylkoSpodnie || g.some((p) => SPODNIE.test(p.nazwa))), [grupy, tylkoSpodnie]);
@@ -228,6 +233,13 @@ export default function Duble() {
         i w jakiej cenie. „Scal w jeden” łączy rozmiary i stany w zaznaczonym produkcie, przepina oferty Allegro, a duble ukrywa (ich adresy prowadzą do produktu, który
         zostaje). Synchronizacja o 21:00 ani import tego nie cofną.
       </p>
+      {raport ? (
+        <p className="mb-4 rounded-lg border border-linia bg-white px-3 py-2 text-[13px]">
+          Ostatnie automatyczne porządkowanie: {new Date(raport.czas).toLocaleString("pl-PL", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })} — uporządkowane grupy:{" "}
+          <strong>{raport.uporzadkowane}</strong> (ukryte: {raport.ukryte}, scalone: {raport.scalone}){raport.pominiete ? ` · bez aktywnej oferty: ${raport.pominiete}` : ""}
+          {raport.bledy ? ` · błędy: ${raport.bledy}` : ""}
+        </p>
+      ) : null}
       {blad ? <p className="text-cena">{blad}</p> : null}
       {!grupy && !blad ? <p className="text-ink-2">Szukam dubli (chwilę to trwa — porównuję zdjęcia)…</p> : null}
       {grupy ? (

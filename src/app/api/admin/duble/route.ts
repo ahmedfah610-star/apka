@@ -15,7 +15,8 @@ export async function GET() {
   const sb = sbService();
   if (!sb) return Response.json({ ok: false, blad: "Brak bazy." }, { status: 503 });
   try {
-    return Response.json({ ok: true, grupy: await znajdzDuble(sb) }, { headers: { "Cache-Control": "no-store" } });
+    const [grupy, raport] = await Promise.all([znajdzDuble(sb), sb.from("ustawienia").select("wartosc").eq("klucz", "duble_raport").maybeSingle()]);
+    return Response.json({ ok: true, grupy, raport: raport.data?.wartosc ?? null }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return Response.json({ ok: false, blad: e instanceof Error ? e.message : "Błąd" }, { status: 500 });
   }
