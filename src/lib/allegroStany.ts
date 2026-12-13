@@ -6,6 +6,7 @@ import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { BAZA_URL } from "@/lib/seo";
 import { sbService } from "@/lib/supabase";
 import { indeksZdjec, tenSamProdukt, type IndeksZdjec } from "@/lib/tenSamProdukt";
+import { wybierzCene } from "@/lib/cenaAllegro";
 import { dodajDoSprawdzenia, pewneDopasowanie, zdjeciaDoPodgladu, zdjeciaProduktu, type WpisDoSprawdzenia } from "@/lib/watpliwe";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -34,10 +35,11 @@ export interface RaportStanow {
   zmienione: number;
   zmianyLista: ZmianaStanu[];
   bezPowiazania: number; // rozmiary w sklepie, dla których nie znaleziono oferty na Allegro
+  ceny?: number; // produkty, którym cena zmieniła się na cenę z Allegro
   blad?: string;
 }
 
-interface OfertaLista { id: string; name?: string; stock?: { available?: number }; publication?: { status?: string } }
+interface OfertaLista { id: string; name?: string; stock?: { available?: number }; publication?: { status?: string }; sellingMode?: { price?: { amount?: string } } }
 interface Powiazanie { oferta_id: string; produkt_id: string | null; rozmiar: string | null; nazwa: string | null; ostatni_stan: number | null; sprawdzono: string }
 
 const ROZMIAR_BRAK = ""; // produkt bez rozmiarów — ilość trafia do `stan`
@@ -255,6 +257,7 @@ export async function synchronizujStany(opcje: { zrodlo?: string; budzetMs?: num
       m.set(rozmiar, Math.max(m.get(rozmiar) ?? 0, ilosc));
       cel.set(produkt, m);
     };
+    const ceny = new Map<string, number[]>(); // ceny aktywnych ofert produktu (cena w sklepie = cena z Allegro)
     for (const p of powiazania.values()) {
       if (!p.produkt_id || !istnieje.has(p.produkt_id)) continue;
       const o = aktywne.get(p.oferta_id);
@@ -262,6 +265,8 @@ export async function synchronizujStany(opcje: { zrodlo?: string; budzetMs?: num
       if (o) {
         raport.powiazane++;
         ustaw(p.produkt_id, rozmiar, Math.max(0, Math.floor(Number(o.stock?.available) || 0)));
+        const c = Number(o.sellingMode?.price?.amount);
+        if (c > 0) ceny.set(p.produkt_id, [...(ceny.get(p.produkt_id) ?? []), c]);
       } else if (kompletne) {
         // Oferta już nieaktywna (wyprzedana/zakończona). Zero tylko wtedy, gdy wszystkie
         // aktywne oferty są powiązane — inaczej mogła zostać wystawiona na nowo.
@@ -273,14 +278,14 @@ export async function synchronizujStany(opcje: { zrodlo?: string; budzetMs?: num
     const ids = [...cel.keys()];
     const obecne: any[] = [];
     for (let i = 0; i < ids.length; i += 200) {
-      const { data, error } = await sb.from("produkty").select("id, nazwa, rozmiary, stan, stan_rozmiary, opis_rozmiary").in("id", ids.slice(i, i + 200));
+      const { data, error } = await sb.from("produkty").select("id, nazwa, rozmiary, stan, stan_rozmiary, opis_rozmiary, cena, badge").in("id", ids.slice(i, i + 200));
       if (error) throw new Error(error.message);
       obecne.push(...(data ?? []));
     }
 
     let rozmiarowSklepu = 0;
     let doWyzerowania = 0;
-    const aktualizacje: { p: any; sr: Record<string, number> | null; stan: number; rozmiary: string[]; zmiany: ZmianaStanu[]; opisy?: Record<string, string> }[] = [];
+    const aktualizacje: { p: any; sr: Record<string, number> | null; stan: number; rozmiary: string[]; zmiany: ZmianaStanu[]; opisy?: Record<string, string>; cena?: number }[] = [];
     // Brakujące opisy rozmiarów z właśnie powiązanych ofert (istniejących nie nadpisujemy).
     const noweOpisy = new Map<string, Record<string, string>>();
     for (const [oferta, o] of opisyOfert) {
@@ -312,13 +317,25 @@ export async function synchronizujStany(opcje: { zrodlo?: string; budzetMs?: num
         rozmiarowSklepu++;
         if (!docelowe.has(r)) raport.bezPowiazania++;
       }
+      // Rozmiar bez żadnej oferty na Allegro (stary stan) → 0 — tylko przy pełnej liście ofert.
+      if (kompletne && docelowe.size && !docelowe.has(ROZMIAR_BRAK))
+        for (const r of Object.keys(sr))
+          if (!docelowe.has(r) && (Number(sr[r]) || 0) > 0) {
+            zmiany.push({ produkt: p.id, nazwa: p.nazwa, rozmiar: r, z: Number(sr[r]) || 0, na: 0 });
+            doWyzerowania++;
+            sr[r] = 0;
+          }
+      // Cena z aktywnych ofert (najczęstsza, przy remisie wyższa); produkt z obniżką „-X%” w panelu — bez zmian.
+      const nowaCena = /\d+\s*%/.test(String(p.badge ?? "")) ? null : wybierzCene(ceny.get(p.id) ?? []);
+      const cenaZmiana = nowaCena != null && Math.abs(nowaCena - Number(p.cena)) >= 0.005 ? nowaCena : undefined;
+      if (cenaZmiana != null) raport.ceny = (raport.ceny ?? 0) + 1;
       const obecneOpisy = (p.opis_rozmiary as Record<string, string> | null) ?? {};
       const brakujace = Object.fromEntries(Object.entries(noweOpisy.get(p.id) ?? {}).filter(([r]) => !obecneOpisy[r]));
       const opisy = Object.keys(brakujace).length ? { ...obecneOpisy, ...brakujace } : undefined;
-      if (!zmiany.length && !opisy) continue;
+      if (!zmiany.length && !opisy && cenaZmiana == null) continue;
       const maRozmiary = Object.keys(sr).length > 0;
       const stan = maRozmiary ? Object.values(sr).reduce((s, v) => s + (Number(v) || 0), 0) : (stanBezRozmiaru ?? p.stan ?? 0);
-      aktualizacje.push({ p, sr: maRozmiary ? sr : null, stan, rozmiary: [...rozmiary].sort(porownajRozmiary), zmiany, opisy });
+      aktualizacje.push({ p, sr: maRozmiary ? sr : null, stan, rozmiary: [...rozmiary].sort(porownajRozmiary), zmiany, opisy, cena: cenaZmiana });
     }
 
     if (rozmiarowSklepu > 20 && doWyzerowania > rozmiarowSklepu * MAX_UDZIAL_ZER) {
@@ -335,7 +352,7 @@ export async function synchronizujStany(opcje: { zrodlo?: string; budzetMs?: num
         aktualizacje.slice(i, i + 10).map(async (a) => {
           const { error } = await sb
             .from("produkty")
-            .update({ stan_rozmiary: a.sr, stan: a.stan, rozmiary: a.rozmiary, ...(a.opisy ? { opis_rozmiary: a.opisy } : {}) })
+            .update({ stan_rozmiary: a.sr, stan: a.stan, rozmiary: a.rozmiary, ...(a.opisy ? { opis_rozmiary: a.opisy } : {}), ...(a.cena != null ? { cena: a.cena } : {}) })
             .eq("id", a.p.id);
           if (error) return;
           raport.zmienione++;
