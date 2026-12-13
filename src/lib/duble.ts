@@ -149,7 +149,10 @@ export async function ofertyNaAllegro(sb: any, ids: string[]): Promise<Record<st
             cena: det?.sellingMode?.price?.amount != null ? Number(det.sellingMode.price.amount) : null,
           });
         } catch (e) {
-          wynik[w.produkt_id].push({ oferta: w.oferta_id, rozmiar: w.rozmiar, status: "błąd", sztuk: null, cena: null, blad: e instanceof Error ? opisBledu(e.message) : "błąd" });
+          const m = e instanceof Error ? e.message : "";
+          // Oferta usunięta z Allegro (404) = zakończona, 0 sztuk — to pewna informacja, nie błąd odczytu.
+          if (/→ 404/.test(m)) wynik[w.produkt_id].push({ oferta: w.oferta_id, rozmiar: w.rozmiar, status: "ENDED", sztuk: 0, cena: null });
+          else wynik[w.produkt_id].push({ oferta: w.oferta_id, rozmiar: w.rozmiar, status: "błąd", sztuk: null, cena: null, blad: opisBledu(m) || "błąd" });
         }
       }),
     );
