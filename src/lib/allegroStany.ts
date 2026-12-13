@@ -5,6 +5,7 @@ import { powiadomOOdblokowaniu } from "@/lib/restock";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { BAZA_URL } from "@/lib/seo";
 import { sbService } from "@/lib/supabase";
+import { indeksZdjec, tenSamProdukt, type IndeksZdjec } from "@/lib/tenSamProdukt";
 import { dodajDoSprawdzenia, pewneDopasowanie, zdjeciaDoPodgladu, zdjeciaProduktu, type WpisDoSprawdzenia } from "@/lib/watpliwe";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -159,13 +160,15 @@ export async function synchronizujStany(opcje: { zrodlo?: string; budzetMs?: num
     // Dane do dopasowania (nazwa, opis…) pobieramy tylko, gdy są nowe oferty do powiązania.
     const poKluczu = new Map<string, any[]>();
     const poNazwie = new Map<string, any[]>();
+    let indeks: IndeksZdjec | null = null;
     if (doSprawdzenia.length) {
       // Dubel scalony w panelu (Duble) prowadzi do produktu, który został.
       const produkty = (
         await strony<any>((od, doo) =>
-          sb.from("produkty").select("id, nazwa, kolor, cena, opis, rozmiary, scalony:poprawki->>scalonyDo").like("id", "al-%").order("id").range(od, doo),
+          sb.from("produkty").select("id, nazwa, kolor, cena, opis, rozmiary, zdjecia, zdjecie, ukryty, scalony:poprawki->>scalonyDo").like("id", "al-%").order("id").range(od, doo),
         )
       ).map((p) => (p.scalony ? { ...p, id: p.scalony } : p));
+      indeks = indeksZdjec(produkty.filter((p) => !p.ukryty || p.scalony));
       const dodaj = (m: Map<string, any[]>, k: string, p: any) => (m.get(k) ?? []).some((x) => x.id === p.id) || m.set(k, [...(m.get(k) ?? []), p]);
       for (const p of produkty) {
         const k = kluczScalania(p);
@@ -195,6 +198,8 @@ export async function synchronizujStany(opcje: { zrodlo?: string; budzetMs?: num
         // Ten sam tytuł, kolor i cena to za mało — potrzebne wspólne zdjęcie. Inaczej oferta
         // czeka w panelu „Do sprawdzenia” (a sklep nie dokleja jej do cudzego produktu).
         let produkt = pasujacy;
+        // Bez dopasowania po tytule: ten sam kolor + to samo zdjęcie główne = ten sam produkt (inna kropka w nazwie, inna cena).
+        const tenSam = !pasujacy && indeks ? await tenSamProdukt(m.wiersz as any, indeks) : null;
         if (pasujacy) {
           const zp = await zdjeciaProduktu(sb, String(pasujacy.id));
           if (!zp || !(await pewneDopasowanie(m.wiersz as any, zp))) {
@@ -214,7 +219,7 @@ export async function synchronizujStany(opcje: { zrodlo?: string; budzetMs?: num
         if (m.rozmiar && html) opisyOfert.set(o.id, { rozmiar: m.rozmiar, html });
         return {
           oferta_id: o.id,
-          produkt_id: produkt ? String(produkt.id) : null,
+          produkt_id: produkt ? String(produkt.id) : tenSam,
           rozmiar: m.rozmiar,
           nazwa: String(o.name ?? det?.name ?? "").slice(0, 200),
           ostatni_stan: null,

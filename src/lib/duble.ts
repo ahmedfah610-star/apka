@@ -77,7 +77,7 @@ export function grupujDuble(produkty: ProduktDubla[], odciski: Map<string, strin
 export const KLUCZ_NIE_DUBLE = "duble_ok";
 
 /** Wszystkie widoczne produkty z Allegro + grupy dubli. Odciski liczymy tylko dla produktów o tej samej nazwie i kolorze. */
-export async function znajdzDuble(sb: any): Promise<ProduktDubla[][]> {
+export async function znajdzDuble(sb: any, opcje: { bezOdciskow?: boolean } = {}): Promise<ProduktDubla[][]> {
   const wiersze: any[] = [];
   for (let od = 0; od < 20000; od += 1000) {
     const { data, error } = await sb
@@ -107,7 +107,8 @@ export async function znajdzDuble(sb: any): Promise<ProduktDubla[][]> {
   // Odciski tylko tam, gdzie nazwa i kolor się powtarzają (kilkadziesiąt miniatur, nie cały katalog).
   const licz = new Map<string, number>();
   for (const p of produkty) licz.set(`${normKolor(p.kolor)}|${normNazwa(p.nazwa)}`, (licz.get(`${normKolor(p.kolor)}|${normNazwa(p.nazwa)}`) ?? 0) + 1);
-  const doOdcisku = [...new Set(produkty.filter((p) => (licz.get(`${normKolor(p.kolor)}|${normNazwa(p.nazwa)}`) ?? 0) > 1).map(glowne).filter((z): z is string => !!z))];
+  // bezOdciskow (nocna synchronizacja): tylko ten sam plik zdjęcia — szybko, bez pobierania miniatur.
+  const doOdcisku = opcje.bezOdciskow ? [] : [...new Set(produkty.filter((p) => (licz.get(`${normKolor(p.kolor)}|${normNazwa(p.nazwa)}`) ?? 0) > 1).map(glowne).filter((z): z is string => !!z))];
   const odciski = new Map<string, string | null>();
   for (let i = 0; i < doOdcisku.length; i += 12) {
     const czesc = doOdcisku.slice(i, i + 12);
@@ -261,4 +262,35 @@ export async function uporzadkujGrupe(sb: any, ids: string[]): Promise<WynikPorz
   const stan = await stanZAllegro(sb, plan.glowny).catch(() => null);
   const cena = await cenaZAllegro(sb, plan.glowny).catch(() => null);
   return { ...r, plan, stan: stan?.ok ? stan.po : undefined, cena: cena ?? undefined };
+}
+
+/** Porządkowanie dubli do podanego czasu (nocna synchronizacja) — raport w ustawienia/duble_raport. */
+export async function uporzadkujDubleWCzasie(sb: any, koniec: number) {
+  const raport = { czas: new Date().toISOString(), grup: 0, uporzadkowane: 0, ukryte: 0, scalone: 0, pominiete: 0, bledy: 0 };
+  if (Date.now() > koniec - 8000) return raport;
+  const grupy = await znajdzDuble(sb, { bezOdciskow: true });
+  raport.grup = grupy.length;
+  const zmienione: string[] = [];
+  for (const g of grupy) {
+    if (Date.now() > koniec - 5000) break;
+    const r = await uporzadkujGrupe(sb, g.map((p) => p.id)).catch(() => null);
+    if (!r?.ok) {
+      raport.bledy++;
+      continue;
+    }
+    if (!r.plan?.glowny || !(r.plan.scal.length + r.plan.nieaktualne.length)) {
+      raport.pominiete++;
+      continue;
+    }
+    raport.uporzadkowane++;
+    raport.ukryte += r.plan.nieaktualne.length;
+    raport.scalone += r.plan.scal.length;
+    zmienione.push(...g.map((p) => p.id));
+  }
+  if (zmienione.length) {
+    const { odswiezPoZmianieStanu } = await import("@/lib/rewalidacja");
+    odswiezPoZmianieStanu(zmienione);
+  }
+  await sb.from("ustawienia").upsert({ klucz: "duble_raport", wartosc: raport, zaktualizowano: new Date().toISOString() });
+  return raport;
 }

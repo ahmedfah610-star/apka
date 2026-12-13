@@ -5,6 +5,7 @@ import { porownajRozmiary } from "@/lib/rozmiary";
 import { sbService } from "@/lib/supabase";
 import { powiadomOOdblokowaniu } from "@/lib/restock";
 import { BAZA_URL } from "@/lib/seo";
+import { indeksZdjec, tenSamProdukt } from "@/lib/tenSamProdukt";
 import { dodajDoSprawdzenia, pewneDopasowanie, usunZeSprawdzenia, zdjeciaDoPodgladu, zdjeciaProduktu, type WpisDoSprawdzenia } from "@/lib/watpliwe";
 import { dodajRozdzielone } from "@/lib/rozdzieloneProdukty";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
@@ -67,8 +68,10 @@ export async function pobierzPorcje(
   // Indeks produktów sklepu do dopasowania (ten sam klucz co przy imporcie/synchronizacji).
   // Dubel scalony w panelu (Duble) prowadzi do produktu, który został — oferta trafia tam, nie do ukrytego dubla.
   const produkty = (
-    await strony<any>((od, doo) => sb.from("produkty").select("id, nazwa, kolor, cena, opis, rozmiary, scalony:poprawki->>scalonyDo").like("id", "al-%").order("id").range(od, doo))
+    await strony<any>((od, doo) => sb.from("produkty").select("id, nazwa, kolor, cena, opis, rozmiary, zdjecia, zdjecie, ukryty, scalony:poprawki->>scalonyDo").like("id", "al-%").order("id").range(od, doo))
   ).map((p) => (p.scalony ? { ...p, id: p.scalony } : p));
+  // Ten sam kolor + to samo zdjęcie główne = ta sama rzecz (także przy innej nazwie/cenie) — nie tworzymy dubla.
+  const indeks = indeksZdjec(produkty.filter((p) => !p.ukryty || p.scalony));
   const poKluczu = new Map<string, any[]>();
   const poNazwie = new Map<string, any[]>();
   const dodaj = (m: Map<string, any[]>, k: string, p: any) => (m.get(k) ?? []).some((x) => x.id === p.id) || m.set(k, [...(m.get(k) ?? []), p]);
@@ -149,6 +152,13 @@ export async function pobierzPorcje(
         const zp = await zdjeciaProduktu(sb, pid);
         return !!zp && (await pewneDopasowanie(w as any, zp));
       };
+      if (!dopasowany) {
+        const ten = await tenSamProdukt({ nazwa: w.nazwa, kolor: w.kolor, zdjecia: w.zdjecia as string[], zdjecie: w.zdjecie as string }, indeks);
+        if (ten) {
+          await istniejacy(ten);
+          continue;
+        }
+      }
       if (dopasowany) {
         if (await potwierdzony(String(dopasowany.id))) await istniejacy(String(dopasowany.id));
         else wDoSprawdzenia([String(dopasowany.id)], "ten sam tytuł, kolor i cena, ale inne zdjęcia — sprawdź, czy to ta sama rzecz");
@@ -198,6 +208,7 @@ export async function pobierzPorcje(
       // Kolejne oferty tej porcji mogą być innymi rozmiarami tego produktu.
       const wpis = { id: idProduktu, nazwa: w.nazwa, kolor: w.kolor, cena: w.cena, opis: w.opis, rozmiary: w.rozmiary };
       dodaj(poKluczu, klucz, wpis);
+      for (const [k, v] of indeksZdjec([{ id: idProduktu, nazwa: String(w.nazwa ?? ""), kolor: (w.kolor as string) ?? null, zdjecia: w.zdjecia as string[] }]).poPliku) indeks.poPliku.set(k, v);
       noweTeraz.add(idProduktu);
       wyniki.push({ oferta: id, nazwa: nazwaOferty, wynik: "dodany", produkt: idProduktu, rozmiar: m.rozmiar });
     } catch (e) {
