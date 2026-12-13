@@ -32,6 +32,12 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
   const [scalony, setScalony] = useState<Link[] | null>(null);
   const ceny = new Set(g.map((p) => p.cena)).size > 1;
   const gl = g.find((p) => p.id === glowny)!;
+  // Podgląd wyniku: jeden produkt ze wszystkimi rozmiarami (stan rozmiaru — większy z dubli).
+  const poScaleniu = (() => {
+    const sr = new Map<string, number>();
+    for (const p of g) for (const r of p.rozmiary) sr.set(r, Math.max(sr.get(r) ?? 0, p.rozmiary.length === 1 ? p.stan : 0));
+    return [...sr.keys()].sort((a, b) => a.localeCompare(b, "pl", { numeric: true }));
+  })();
 
   async function akcja(body: Record<string, unknown>, tekst: string) {
     setBusy(true);
@@ -98,6 +104,10 @@ function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?
           </label>
         ))}
       </div>
+      <p className="mt-3 rounded-lg bg-szary/50 px-3 py-2 text-[13px]">
+        Po scaleniu: <strong>jeden produkt</strong> „{gl.nazwa.slice(0, 50)}” w cenie <strong>{gl.cena} zł</strong> z rozmiarami: <strong>{poScaleniu.join(", ") || "—"}</strong>
+        {" "}— każdy rozmiar ze swoim stanem i opisem; klient wybiera rozmiar na jednej stronie.
+      </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button
           type="button"
