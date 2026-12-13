@@ -44,6 +44,7 @@ const DZIALY: Dzial[] = [
       { href: "/admin/import", label: "Allegro" },
       { href: "/admin/sprawdz", label: "Do sprawdzenia" },
       { href: "/admin/duble", label: "Duble" },
+      { href: "/admin/kolory", label: "Kolory" },
     ],
   },
   {
