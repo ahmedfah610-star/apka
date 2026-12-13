@@ -32,7 +32,7 @@ export type OfertaPodzialu = {
 export type GrupaPodzialu = { kolor: string | null; rozmiary: string[]; oferty: string[]; zdjecia: string[] };
 export type Propozycja =
   | { ok: true; produkt: string; nazwa: string; glowna: number; grupy: GrupaPodzialu[]; oferty: OfertaPodzialu[]; bezOferty: string[]; pominiete: Pominieta[] }
-  | { ok: false; blad: string };
+  | { ok: false; blad: string; bezOfert?: boolean };
 
 const normKolor = (k: string | null) => (k ?? "").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -145,6 +145,7 @@ export async function propozycjaPodzialu(sb: any, produktId: string, osobno = fa
       blad: pominiete.length
         ? `Nie udało się pobrać żadnej oferty z Allegro: ${pominiete.map((p) => `nr ${p.oferta}${p.rozmiar ? ` (rozm. ${p.rozmiar})` : ""} — ${p.blad}`).join("; ")}`
         : "Produkt nie jest powiązany z żadną ofertą Allegro.",
+      ...(pominiete.length ? {} : { bezOfert: true }),
     };
   const { grupy, glowna } = await grupujOferty(oferty, p.zdjecie ?? null, osobno);
   // Rozmiary sklepu bez powiązanej oferty zostają przy głównym produkcie (nic nie znika).

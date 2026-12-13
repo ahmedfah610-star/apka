@@ -24,7 +24,7 @@ function opisOferty(o: Oferta) {
   return `${o.rozmiar ?? "—"}: ${st}${o.sztuk != null ? `, ${o.sztuk} szt.` : ""}${o.cena != null ? `, ${o.cena} zł` : ""}`;
 }
 
-function Grupa({ g, onGotowe }: { g: Prod[]; onGotowe: () => void }) {
+function Grupa({ g, onGotowe, uwaga }: { g: Prod[]; onGotowe: () => void; uwaga?: string }) {
   const [glowny, setGlowny] = useState(g[0].id);
   const [oferty, setOferty] = useState<Record<string, Oferta[]> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,6 +59,7 @@ function Grupa({ g, onGotowe }: { g: Prod[]; onGotowe: () => void }) {
     );
   return (
     <div className="rounded-xl border border-linia bg-white p-4">
+      {uwaga ? <p className="mb-1 text-[13px] font-semibold text-akcent">Automatycznie: {uwaga}</p> : null}
       <p className="mb-2 text-[13px] text-ink-2">
         {g.length} produkty — ten sam kolor i to samo zdjęcie główne.{" "}
         {ceny ? <strong className="text-cena">Różne ceny — zostaje cena produktu, który zaznaczysz.</strong> : null}
@@ -127,6 +128,8 @@ export default function Duble() {
   const [grupy, setGrupy] = useState<Prod[][] | null>(null);
   const [blad, setBlad] = useState("");
   const [tylkoSpodnie, setTylkoSpodnie] = useState(false);
+  const [uwagi, setUwagi] = useState<Record<string, string>>({});
+  const [auto, setAuto] = useState<{ i: number; n: number; ukryte: number; scalone: number; zostalo: number; bledy: number; koniec: boolean } | null>(null);
   useEffect(() => {
     fetch("/api/admin/duble")
       .then((r) => r.json())
@@ -135,6 +138,37 @@ export default function Duble() {
   }, []);
   const widoczne = useMemo(() => (grupy ?? []).filter((g) => !tylkoSpodnie || g.some((p) => SPODNIE.test(p.nazwa))), [grupy, tylkoSpodnie]);
   const klucz = (g: Prod[]) => g.map((p) => p.id).join(",");
+
+  // „Uporządkuj automatycznie”: grupa po grupie (każda to kilka zapytań do Allegro).
+  async function uporzadkujWszystkie() {
+    const lista = [...widoczne];
+    const st = { i: 0, n: lista.length, ukryte: 0, scalone: 0, zostalo: 0, bledy: 0, koniec: false };
+    setAuto({ ...st });
+    for (const g of lista) {
+      st.i++;
+      type Plan = { glowny: string | null; scal: string[]; nieaktualne: string[]; zostaja: string[]; powod?: string };
+      const r = await fetch("/api/admin/duble", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ akcja: "auto", ids: g.map((p) => p.id) }) })
+        .then((x) => x.json())
+        .catch(() => ({ ok: false })) as { ok?: boolean; blad?: string; plan?: Plan };
+      if (!r.ok || !r.plan) {
+        st.bledy++;
+        setUwagi((u) => ({ ...u, [klucz(g)]: r.blad || "nie udało się sprawdzić — spróbuj ręcznie" }));
+      } else {
+        const pl = r.plan;
+        st.ukryte += pl.nieaktualne.length;
+        st.scalone += pl.scal.length;
+        const zostaje = pl.glowny ? g.filter((p) => p.id === pl.glowny || pl.zostaja.includes(p.id)) : g;
+        if (zostaje.length < 2) setGrupy((x) => (x ?? []).filter((y) => klucz(y) !== klucz(g)));
+        else {
+          st.zostalo++;
+          setGrupy((x) => (x ?? []).map((y) => (klucz(y) === klucz(g) ? zostaje : y)));
+          if (pl.powod) setUwagi((u) => ({ ...u, [klucz(zostaje)]: pl.powod! }));
+        }
+      }
+      setAuto({ ...st });
+    }
+    setAuto({ ...st, koniec: true });
+  }
 
   return (
     <div>
@@ -152,13 +186,32 @@ export default function Duble() {
             <strong>
               {widoczne.length} grup, {widoczne.reduce((s, g) => s + g.length - 1, 0)} dubli
             </strong>
+            <button
+              type="button"
+              disabled={!!auto && !auto.koniec}
+              onClick={uporzadkujWszystkie}
+              className="rounded-lg bg-ink px-3.5 py-2 text-[13px] font-bold text-white disabled:opacity-50"
+            >
+              {auto && !auto.koniec ? `Porządkuję… ${auto.i}/${auto.n}` : `Uporządkuj automatycznie (${widoczne.length})`}
+            </button>
             <label className="flex items-center gap-1.5">
               <input type="checkbox" checked={tylkoSpodnie} onChange={(e) => setTylkoSpodnie(e.target.checked)} /> tylko spodnie / dresy / legginsy
             </label>
           </div>
+          <p className="-mt-2 mb-4 max-w-3xl text-[12.5px] text-ink-2">
+            Automatycznie: sklep sprawdza oferty każdej grupy na Allegro. Produkty bez aktywnej oferty ukrywa (adres prowadzi do aktywnego), aktywne w tej samej cenie scala.
+            Aktywne w różnych cenach zostawia Tobie — zostaną na liście z adnotacją.
+          </p>
+          {auto ? (
+            <p className="mb-4 rounded-lg bg-szary/50 px-3 py-2 text-[13.5px]">
+              {auto.koniec ? "✓ Gotowe. " : `Grupa ${auto.i} z ${auto.n}. `}
+              Ukryte nieaktualne: <strong>{auto.ukryte}</strong> · scalone (ta sama cena): <strong>{auto.scalone}</strong> · do Twojej decyzji: <strong>{auto.zostalo}</strong>
+              {auto.bledy ? ` · nie udało się: ${auto.bledy}` : ""}
+            </p>
+          ) : null}
           <div className="flex flex-col gap-3">
             {widoczne.length ? (
-              widoczne.map((g) => <Grupa key={klucz(g)} g={g} onGotowe={() => setGrupy((x) => (x ?? []).filter((y) => klucz(y) !== klucz(g)))} />)
+              widoczne.map((g) => <Grupa key={klucz(g)} g={g} uwaga={uwagi[klucz(g)]} onGotowe={() => setGrupy((x) => (x ?? []).filter((y) => klucz(y) !== klucz(g)))} />)
             ) : (
               <p className="text-[14px] text-ink-2">✓ Brak dubli.</p>
             )}

@@ -174,7 +174,12 @@ export function polaczProdukty(glowny: any, inne: any[]): Record<string, unknown
 
 /** Scala duble w produkt główny: rozmiary i stany razem, oferty Allegro przepięte, duble ukryte
  *  (adres dubla przekierowuje na główny). Trwałe: import i synchronizacja tego nie cofną. */
-export async function scalDuble(sb: any, glownyId: string, inneIds: string[]): Promise<{ ok: boolean; blad?: string; linki?: LinkProduktu[] }> {
+export async function scalDuble(
+  sb: any,
+  glownyId: string,
+  inneIds: string[],
+  opcje: { nieaktualne?: string[] } = {},
+): Promise<{ ok: boolean; blad?: string; linki?: LinkProduktu[] }> {
   const inneId = [...new Set(inneIds)].filter((x) => x && x !== glownyId).slice(0, 10);
   if (!inneId.length) return { ok: false, blad: "Wybierz produkty do scalenia." };
   const { data: wiersze, error } = await sb.from("produkty").select("*").in("id", [glownyId, ...inneId]);
@@ -183,7 +188,9 @@ export async function scalDuble(sb: any, glownyId: string, inneIds: string[]): P
   const inne = (wiersze ?? []).filter((w: any) => inneId.includes(w.id));
   if (!glowny || inne.length !== inneId.length) return { ok: false, blad: "Nie ma któregoś z produktów." };
 
-  const { error: e1 } = await sb.from("produkty").update(polaczProdukty(glowny, inne)).eq("id", glownyId);
+  // Nieaktualne (bez aktywnej oferty na Allegro) tylko ukrywamy — ich rozmiary i stany są nieaktualne.
+  const nieakt = new Set(opcje.nieaktualne ?? []);
+  const { error: e1 } = await sb.from("produkty").update(polaczProdukty(glowny, inne.filter((p: any) => !nieakt.has(p.id)))).eq("id", glownyId);
   if (e1) return { ok: false, blad: e1.message };
   const { error: e2 } = await sb.from("allegro_oferty").update({ produkt_id: glownyId }).in("produkt_id", inneId);
   if (e2) return { ok: false, blad: e2.message };
@@ -203,4 +210,49 @@ export async function oznaczNieDuble(sb: any, ids: string[]): Promise<void> {
   const wszystkie = new Set<string>(((data?.wartosc as { ids?: string[] } | null)?.ids ?? []).map(String));
   for (const id of ids) wszystkie.add(id);
   await sb.from("ustawienia").upsert({ klucz: KLUCZ_NIE_DUBLE, wartosc: { ids: [...wszystkie] }, zaktualizowano: new Date().toISOString() });
+}
+
+/* ---------- Automatyczne porządkowanie grupy dubli ---------- */
+
+export type PlanGrupy = { glowny: string | null; scal: string[]; nieaktualne: string[]; zostaja: string[]; powod?: string };
+
+/**
+ * Plan dla grupy (czysta logika): produkt bez żadnej aktywnej oferty na Allegro = nieaktualny (ukryć,
+ * adres → główny). Z aktywnych zostaje ten z największym stanem; aktywne w tej samej cenie scalamy,
+ * w innej cenie zostawiamy do decyzji (cena za większe rozmiary bywa inna). Produkt, którego ofert
+ * nie udało się sprawdzić, nie jest ruszany.
+ */
+export function planGrupy(produkty: { id: string; cena: number; stan: number; rozmiary: string[] }[], oferty: Record<string, OfertaNaAllegro[]>): PlanGrupy {
+  const stanOfert = (id: string): "aktywny" | "nieaktualny" | "niepewny" => {
+    const o = oferty[id] ?? [];
+    if (o.some((x) => x.status === "ACTIVE")) return "aktywny";
+    if (o.length && o.every((x) => x.blad)) return "niepewny";
+    return "nieaktualny";
+  };
+  const aktywne = produkty.filter((p) => stanOfert(p.id) === "aktywny").sort((a, b) => b.stan - a.stan || b.rozmiary.length - a.rozmiary.length);
+  const niepewne = produkty.filter((p) => stanOfert(p.id) === "niepewny").map((p) => p.id);
+  if (!aktywne.length) return { glowny: null, scal: [], nieaktualne: [], zostaja: produkty.map((p) => p.id), powod: "żaden produkt nie ma aktywnej oferty na Allegro" };
+  const gl = aktywne[0];
+  const reszta = aktywne.slice(1);
+  return {
+    glowny: gl.id,
+    scal: reszta.filter((p) => Math.abs(p.cena - gl.cena) < 0.005).map((p) => p.id),
+    nieaktualne: produkty.filter((p) => stanOfert(p.id) === "nieaktualny").map((p) => p.id),
+    zostaja: [...reszta.filter((p) => Math.abs(p.cena - gl.cena) >= 0.005).map((p) => p.id), ...niepewne],
+    ...(reszta.some((p) => Math.abs(p.cena - gl.cena) >= 0.005) ? { powod: "aktywne oferty w różnych cenach — zdecyduj ręcznie" } : {}),
+  };
+}
+
+export async function uporzadkujGrupe(sb: any, ids: string[]): Promise<{ ok: boolean; blad?: string; plan?: PlanGrupy; linki?: LinkProduktu[] }> {
+  const lista = [...new Set(ids)].slice(0, 10);
+  const { data, error } = await sb.from("produkty").select("id, cena, stan, rozmiary, ukryty").in("id", lista);
+  if (error) return { ok: false, blad: error.message };
+  const produkty = ((data ?? []) as any[])
+    .filter((p) => !p.ukryty)
+    .map((p) => ({ id: String(p.id), cena: Number(p.cena) || 0, stan: Number(p.stan) || 0, rozmiary: ((p.rozmiary ?? []) as unknown[]).map(String) }));
+  if (produkty.length < 2) return { ok: true, plan: { glowny: null, scal: [], nieaktualne: [], zostaja: [], powod: "już uporządkowane" } };
+  const plan = planGrupy(produkty, await ofertyNaAllegro(sb, produkty.map((p) => p.id)));
+  if (!plan.glowny || !(plan.scal.length + plan.nieaktualne.length)) return { ok: true, plan };
+  const r = await scalDuble(sb, plan.glowny, [...plan.scal, ...plan.nieaktualne], { nieaktualne: plan.nieaktualne });
+  return { ...r, plan };
 }

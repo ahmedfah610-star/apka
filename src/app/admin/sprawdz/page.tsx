@@ -92,9 +92,44 @@ type Podglad = {
 
 function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => void }) {
   const [podglad, setPodglad] = useState<Podglad | null>(null);
+  const [bezOfert, setBezOfert] = useState<{ etap: "pytanie" | "brak"; uInnych?: { oferta: string; rozmiar: string | null; produkt: string }[] } | null>(null);
   const [wynik, setWynik] = useState<{ produkty: string[]; opisy: string[]; linki: Link[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState("");
+
+  async function podgladPodzialu() {
+    setBusy(true);
+    setInfo("Pobieram oferty z Allegro…");
+    const d = (await wyslij({ akcja: "podzial-podglad", produkt: p.id })) as { ok?: boolean; blad?: string; bezOfert?: boolean } & Partial<Podglad>;
+    setBusy(false);
+    if (d.ok && d.grupy) {
+      setPodglad({ grupy: d.grupy, glowna: d.glowna ?? 0, bezOferty: d.bezOferty ?? [], pominiete: d.pominiete ?? [] });
+      setBezOfert(null);
+      setInfo("");
+    } else if (d.bezOfert) {
+      setBezOfert({ etap: "pytanie" });
+      setInfo("");
+    } else setInfo(d.blad || "Nie udało się pobrać ofert.");
+  }
+  // Produkt bez powiązanych ofert: szukamy ich na Allegro (nazwa + zdjęcie), potem od razu podgląd podziału.
+  async function znajdzOferty() {
+    setBusy(true);
+    setInfo("Szukam ofert tej rzeczy na Allegro…");
+    const d = (await wyslij({ akcja: "powiaz", produkt: p.id })) as {
+      ok?: boolean;
+      blad?: string;
+      powiazane?: { oferta: string; rozmiar: string | null }[];
+      uInnych?: { oferta: string; rozmiar: string | null; produkt: string }[];
+    };
+    setBusy(false);
+    if (!d.ok) return setInfo(d.blad || "Nie udało się.");
+    if (d.powiazane?.length) {
+      setInfo(`Powiązano ${d.powiazane.length} ofert (rozm. ${d.powiazane.map((o) => o.rozmiar ?? "—").join(", ")}). Pobieram podgląd…`);
+      return podgladPodzialu();
+    }
+    setBezOfert({ etap: "brak", uInnych: d.uInnych ?? [] });
+    setInfo("");
+  }
 
   async function wykonaj(body: Record<string, unknown>) {
     setBusy(true);
@@ -161,21 +196,50 @@ function KartaPomieszanego({ p, onGotowe }: { p: Pomieszany; onGotowe: () => voi
           <button
             type="button"
             disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setInfo("Pobieram oferty z Allegro…");
-              const d = (await wyslij({ akcja: "podzial-podglad", produkt: p.id })) as { ok?: boolean; blad?: string } & Partial<Podglad>;
-              setBusy(false);
-              if (d.ok && d.grupy) {
-                setPodglad({ grupy: d.grupy, glowna: d.glowna ?? 0, bezOferty: d.bezOferty ?? [], pominiete: d.pominiete ?? [] });
-                setInfo("");
-              } else setInfo(d.blad || "Nie udało się pobrać ofert.");
-            }}
+            onClick={podgladPodzialu}
             className="rounded-lg bg-ink px-3 py-2 text-[13px] font-bold text-white disabled:opacity-50"
           >
             Rozdziel — importuj z Allegro
           </button>
           {info ? <span className="self-center text-[13px] font-semibold text-ink-2">{info}</span> : null}
+        </div>
+      ) : null}
+      {bezOfert && !podglad ? (
+        <div className="mt-3 space-y-2 rounded-lg bg-szary/40 p-3 text-[13.5px]">
+          {bezOfert.etap === "pytanie" ? (
+            <>
+              <p className="font-semibold">Ten produkt nie jest powiązany z ofertą Allegro (stary import).</p>
+              <p className="text-[12.5px] text-ink-2">Sklep poszuka jego aktywnych ofert na Allegro — ta sama nazwa i to samo zdjęcie — powiąże je i pokaże podział.</p>
+              <button type="button" disabled={busy} onClick={znajdzOferty} className="rounded-lg bg-ink px-3 py-2 text-[13px] font-bold text-white disabled:opacity-50">
+                Znajdź oferty na Allegro
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="font-semibold">Na Allegro nie ma wolnej aktywnej oferty tej rzeczy.</p>
+              {bezOfert.uInnych?.length ? (
+                <p className="text-[12.5px]">
+                  Oferty tej rzeczy są już przy innym produkcie — to dubel (scal w Panel → Duble):{" "}
+                  {[...new Set(bezOfert.uInnych.map((o) => o.produkt))].map((id) => (
+                    <a key={id} href={`/produkty/${id}`} target="_blank" rel="noreferrer" className="mr-2 font-semibold underline">
+                      {id} ↗
+                    </a>
+                  ))}
+                </p>
+              ) : (
+                <p className="text-[12.5px] text-ink-2">Produkt jest najpewniej nieaktualny (oferty zakończone) — jego stan w sklepie nie jest już synchronizowany.</p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={busy} onClick={() => wykonaj({ akcja: "ukryj", produkt: p.id })} className="rounded-lg bg-ink px-3 py-2 text-[13px] font-bold text-white disabled:opacity-50">
+                  Ukryj w sklepie
+                </button>
+                <button type="button" disabled={busy} onClick={() => wykonaj({ akcja: "ok", produkt: p.id })} className="rounded-lg border-[1.5px] border-ink px-3 py-2 text-[13px] font-bold disabled:opacity-50">
+                  Zostaw — to jedna rzecz
+                </button>
+              </div>
+            </>
+          )}
+          {info ? <p className="font-semibold text-ink-2">{info}</p> : null}
         </div>
       ) : null}
       {podglad ? (

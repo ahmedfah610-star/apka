@@ -1,7 +1,7 @@
 import { czyAdmin, odmowa } from "@/lib/adminAuth";
 import { sbService } from "@/lib/supabase";
 import { allegroSkonfigurowany, czyPolaczony } from "@/lib/allegro";
-import { ofertyNaAllegro, oznaczNieDuble, scalDuble, znajdzDuble } from "@/lib/duble";
+import { ofertyNaAllegro, oznaczNieDuble, scalDuble, uporzadkujGrupe, znajdzDuble } from "@/lib/duble";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +36,14 @@ export async function POST(req: Request) {
       const inne = lista(b.inne);
       const r = await scalDuble(sb, glowny, inne);
       if (r.ok) odswiezPoZmianieStanu([glowny, ...inne]);
+      return Response.json(r, { status: r.ok ? 200 : 400 });
+    }
+    // Automatycznie: nieaktualne ukryć, te same ceny scalić, różne ceny zostawić do decyzji.
+    if (b.akcja === "auto") {
+      if (!allegroSkonfigurowany() || !(await czyPolaczony())) return Response.json({ ok: false, blad: "Sklep nie jest połączony z Allegro." }, { status: 409 });
+      const ids = lista(b.ids);
+      const r = await uporzadkujGrupe(sb, ids);
+      if (r.ok && r.plan?.glowny) odswiezPoZmianieStanu(ids);
       return Response.json(r, { status: r.ok ? 200 : 400 });
     }
     if (b.akcja === "nie-duble") {

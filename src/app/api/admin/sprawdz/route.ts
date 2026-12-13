@@ -9,6 +9,8 @@ import { propozycjaPodzialu, wykonajPodzial } from "@/lib/rozdzielAllegro";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { ZNALEZIONE_PRZY_PRZEGLADZIE } from "@/lib/naprawyProduktow";
 import { linkiProduktow } from "@/lib/linkiProduktow";
+import { powiazZAllegro } from "@/lib/powiazanieOfert";
+import { allegroSkonfigurowany, czyPolaczony } from "@/lib/allegro";
 import { rozdzieloneId } from "@/lib/rozdzieloneProdukty";
 
 export const dynamic = "force-dynamic";
@@ -75,7 +77,7 @@ export async function GET() {
     const znane = new Set(ZNALEZIONE_PRZY_PRZEGLADZIE);
     const brakujace = ZNALEZIONE_PRZY_PRZEGLADZIE.filter((id) => !zOpisami.some((p) => p.id === id));
     const dodatkowe = brakujace.length
-      ? ((await sb.from("produkty").select("id, nazwa, kolor, cena, rozmiary, zdjecia, opis_rozmiary").in("id", brakujace)).data ?? [])
+      ? ((await sb.from("produkty").select("id, nazwa, kolor, cena, rozmiary, zdjecia, opis_rozmiary").in("id", brakujace).eq("ukryty", false)).data ?? [])
       : [];
     const pomieszane = [...zOpisami, ...dodatkowe]
       .filter((p) => !juzOk.has(String(p.id)) && !zrobione.has(String(p.id)))
@@ -125,6 +127,20 @@ export async function POST(req: Request) {
       const r = await wykonajPodzial(sb, tekst(b.produkt, 80), b.osobno === true);
       if (r.ok) odswiezPoZmianieStanu();
       return Response.json(r, { status: r.ok ? 200 : 400 });
+    }
+    // Produkt bez powiązanych ofert: szukamy jego aktywnych ofert na Allegro (nazwa + zdjęcie).
+    if (b.akcja === "powiaz") {
+      if (!allegroSkonfigurowany() || !(await czyPolaczony())) return Response.json({ ok: false, blad: "Sklep nie jest połączony z Allegro." }, { status: 409 });
+      const r = await powiazZAllegro(sb, tekst(b.produkt, 80));
+      return Response.json(r, { status: r.ok ? 200 : 400 });
+    }
+    // Nieaktualny produkt (brak aktywnej oferty na Allegro) — ukrycie w sklepie.
+    if (b.akcja === "ukryj") {
+      const id = tekst(b.produkt, 80);
+      const { error } = await sb.from("produkty").update({ ukryty: true }).eq("id", id);
+      if (error) return Response.json({ ok: false, blad: error.message }, { status: 400 });
+      odswiezPoZmianieStanu([id]);
+      return Response.json({ ok: true });
     }
     if (b.akcja === "ok") {
       const id = tekst(b.produkt, 80);

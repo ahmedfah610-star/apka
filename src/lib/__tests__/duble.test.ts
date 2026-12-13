@@ -84,3 +84,30 @@ describe("duble", () => {
     expect(baza.ustawienia[0].wartosc.ids).toEqual(["A", "B"]);
   });
 });
+
+describe("automatyczne porządkowanie dubli", async () => {
+  const { planGrupy } = await import("@/lib/duble");
+  const A = (status: string, blad?: string) => ({ oferta: "x", rozmiar: "86", status, sztuk: 1, cena: 25, ...(blad ? { blad } : {}) });
+  const p = (id: string, cena: number, stan: number) => ({ id, cena, stan, rozmiary: ["86"] });
+
+  it("bez aktywnej oferty → ukryć; ta sama cena → scalić; inna cena → zostawić", () => {
+    const plan = planGrupy([p("a", 25, 1), p("b", 25, 3), p("c", 27.6, 2), p("d", 25, 5)], {
+      a: [A("ACTIVE")],
+      b: [A("ACTIVE")],
+      c: [A("ACTIVE")],
+      d: [A("ENDED")],
+    });
+    expect(plan).toMatchObject({ glowny: "b", scal: ["a"], nieaktualne: ["d"], zostaja: ["c"] });
+    expect(plan.powod).toMatch(/różnych cenach/);
+  });
+
+  it("produkt bez powiązanych ofert = nieaktualny; nie udało się sprawdzić = nie ruszamy; brak aktywnych = nic", () => {
+    expect(planGrupy([p("a", 25, 1), p("b", 25, 1), p("c", 25, 1)], { a: [A("ACTIVE")], b: [], c: [A("błąd", "429")] })).toMatchObject({
+      glowny: "a",
+      scal: [],
+      nieaktualne: ["b"],
+      zostaja: ["c"],
+    });
+    expect(planGrupy([p("a", 25, 1), p("b", 25, 1)], { a: [A("ENDED")], b: [] })).toMatchObject({ glowny: null, scal: [], nieaktualne: [] });
+  });
+});
