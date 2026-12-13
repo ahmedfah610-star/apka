@@ -49,21 +49,45 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const p = await znajdzProduktDb(params.id);
   if (!p) return { title: "Produkt niedostępny", robots: { index: false, follow: true } };
+  // Ukryta karta (wycofana albo scalona bez widocznego celu) — nie do indeksu Google.
+  const ukryta = !!p.ukryty;
   const zdjecia = (p.zdjecia?.length ? p.zdjecia : p.zdjecie ? [p.zdjecie] : []).slice(0, 4);
   const opis = opisMetaProduktu(p, rozmiaryNaStanie(p).filter(Boolean));
   return {
-    title: `${p.nazwa} — ${KATEGORIE_LABEL[p.kategoria]}`,
+    title: tytulSeo(p),
     description: opis,
     alternates: { canonical: urlProduktu(p) },
+    ...(ukryta ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       type: "website",
-      title: p.nazwa,
+      title: tytulSeo(p),
       description: opis,
       url: `${BAZA_URL}${urlProduktu(p)}`,
       images: zdjecia.map((u) => ({ url: u })),
     },
     twitter: { card: "summary_large_image", title: p.nazwa, description: opis, images: zdjecia },
   };
+}
+
+/** Tytuł w Google: nazwa + kolor (gdy nie ma go w nazwie) + kategoria — pod jedną nazwą jest często kilka
+ *  kolorów, a powtórzone tytuły Google traktuje jak duplikaty. Na stronie sklepu nic się nie zmienia. */
+function tytulSeo(p: Produkt): string {
+  const kolor = (p.kolor ?? "").trim();
+  const bezNawiasu = kolor.replace(/\s*\(.*\)\s*/, "").toLowerCase();
+  const pokaz = kolor && !/^(inny|wielokolorowy)$/i.test(kolor) && !p.nazwa.toLowerCase().includes(bezNawiasu);
+  return `${p.nazwa}${pokaz ? ` – ${kolor}` : ""} — ${KATEGORIE_LABEL[p.kategoria]}`;
+}
+
+/** Widoczna karta na końcu łańcucha scaleń (dubel → dubel → karta), albo null. */
+async function celScalenia(p: Produkt): Promise<Produkt | null> {
+  let id = p.scalonyDo;
+  for (let i = 0; id && i < 5; i++) {
+    const c = await znajdzProduktDb(id);
+    if (!c) return null;
+    if (!c.ukryty) return c;
+    id = c.scalonyDo;
+  }
+  return null;
 }
 
 function daneProduktu(p: Produkt, opinie: Opinia[], najtanszaDostawaZl: number) {
@@ -129,11 +153,9 @@ export default async function StronaProduktu({ params }: { params: { id: string 
   const [p, wszystkie] = await Promise.all([znajdzProduktDb(params.id), katalogWidoczny()]);
 
   if (!p) notFound(); // prawidłowy status 404 (bez soft-404) + nasza strona 404
-  // Dubel scalony w panelu → stały adres prowadzi do produktu, do którego go scalono.
-  if (p.scalonyDo) {
-    const cel = await znajdzProduktDb(p.scalonyDo);
-    if (cel && !cel.ukryty) permanentRedirect(urlProduktu(cel));
-  }
+  // Dubel scalony w panelu → stały adres prowadzi do produktu, do którego go scalono (także przez kilka scaleń).
+  const cel = await celScalenia(p);
+  if (cel) permanentRedirect(urlProduktu(cel));
 
   // Inne kolory tego modelu — pełne (z opisem), żeby opis zmieniał się razem z wybranym kolorem.
   const klucz = kluczWariantu({ ...p, rodzina: wszystkie.find((x) => x.id === p.id)?.rodzina ?? p.rodzina });
