@@ -24,9 +24,11 @@ const normKolor = (k: string | null) => (k ?? "").toLowerCase().trim();
  */
 export function propozycjeKolorow(karty: KartaKoloru[], odrzucone: Set<string>): KartaKoloru[][] {
   const grupy = new Map<string, KartaKoloru[]>();
+  // Ta sama nazwa i ta sama cena — kolory jednego wzoru mają zwykle jedną cenę; pod ogólną nazwą
+  // („Komplet dres niemowlęcy…”) w różnych cenach kryją się różne wzory.
   for (const k of karty) {
     const n = nazwaDoKolorow(k.nazwa);
-    if (n) grupy.set(n, [...(grupy.get(n) ?? []), k]);
+    if (n) grupy.set(`${n}|${k.cena.toFixed(2)}`, [...(grupy.get(`${n}|${k.cena.toFixed(2)}`) ?? []), k]);
   }
   const wynik: KartaKoloru[][] = [];
   for (const g of grupy.values()) {
@@ -59,7 +61,7 @@ async function wszystkieKarty(sb: any): Promise<KartaKoloru[]> {
   }
   return w.map((r) => ({
     id: String(r.id),
-    nazwa: String(r.poprawki?.nazwa ?? r.nazwa ?? ""),
+    nazwa: ladnaNazwa(String(r.poprawki?.nazwa ?? r.nazwa ?? "")),
     kolor: (r.poprawki?.kolor ?? r.kolor ?? null) as string | null,
     cena: Number(r.cena) || 0,
     zdjecie: r.zdjecie ?? null,

@@ -15,3 +15,11 @@ describe("propozycje łączenia kolorów", () => {
     expect(propozycjeKolorow(g, new Set([kluczGrupy(g)]))).toEqual([]);
   });
 });
+
+describe("propozycje — cena", () => {
+  it("ta sama nazwa, ale inna cena — osobno (różne wzory)", () => {
+    const a = { ...K("a", "granatowy"), cena: 25 };
+    const b = { ...K("b", "turkusowy"), cena: 29.99 };
+    expect(propozycjeKolorow([a, b], new Set())).toEqual([]);
+  });
+});
