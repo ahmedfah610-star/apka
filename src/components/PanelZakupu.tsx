@@ -17,6 +17,9 @@ import { etykietaStanu } from "@/lib/dostepnosc";
 import { wariantyKoloru } from "@/lib/warianty";
 import { EdycjaProduktu } from "@/components/TrybAdmina";
 import { ZDARZENIE_WARIANTU } from "@/components/OpisWariantu";
+import { DoKompletu } from "@/components/DoKompletu";
+import { useKoszyk } from "@/components/KoszykContext";
+import { czescStroju, propozycjeDoKompletu } from "@/lib/doKompletu";
 
 const CECHY: Record<string, string[]> = {
   dziewczynki: ["Miękka, przyjazna skórze tkanina", "Wygodny krój na co dzień", "Łatwe pranie w 30°C"],
@@ -30,8 +33,11 @@ const CECHY: Record<string, string[]> = {
  * strony). Klik w kolor natychmiast zmienia zdjęcia/cenę/stan/rozmiary wybranego
  * wariantu i aktualizuje adres — koniec z „miga poprzedni kolor" na wolnym łączu.
  */
-export function PanelZakupu({ warianty, startId }: { warianty: Produkt[]; startId: string }) {
+export function PanelZakupu({ warianty, startId, doKompletu = [] }: { warianty: Produkt[]; startId: string; doKompletu?: Produkt[] }) {
   const [aktywnyId, setAktywnyId] = useState(startId);
+  // Po dodaniu do koszyka: rozmiar dodanej sztuki → propozycje „do kompletu” (spodnie do swetra i odwrotnie).
+  const [dodany, setDodany] = useState<{ rozmiar?: string } | null>(null);
+  const { pozycje } = useKoszyk();
   const [wybranyRozmiar, setWybranyRozmiar] = useState<string | undefined>(undefined);
   const p = warianty.find((x) => x.id === aktywnyId) ?? warianty[0];
 
@@ -55,6 +61,14 @@ export function PanelZakupu({ warianty, startId }: { warianty: Produkt[]; startI
   }, [p.id]);
 
   const kolory = useMemo(() => wariantyKoloru(warianty, p), [warianty, p]);
+  // Zmiana koloru = nowy wybór; propozycje pokazujemy dopiero po dodaniu tego wariantu.
+  useEffect(() => setDodany(null), [aktywnyId]);
+  const kompletDlaRozmiaru = useMemo(
+    () => (dodany && doKompletu.length ? propozycjeDoKompletu(doKompletu, dodany.rozmiar, new Set(pozycje.map((x) => x.id))) : []),
+    // Bez `pozycje` w zależnościach: dodanie propozycji nie ma jej zabierać spod palca (przycisk pokazuje „✓ W koszyku”).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dodany, doKompletu],
+  );
   const zdjecia = p.zdjecia?.length ? p.zdjecia : p.zdjecie ? [p.zdjecie] : [];
   const placeholder = {
     background: `repeating-linear-gradient(115deg, oklch(90% 0.02 ${p.hue}) 0 18px, oklch(95% 0.01 ${p.hue}) 18px 36px)`,
@@ -139,7 +153,10 @@ export function PanelZakupu({ warianty, startId }: { warianty: Produkt[]; startI
         ) : null}
 
         {/* key = świeży stan wyboru rozmiaru przy zmianie koloru */}
-        <DodajDoKoszyka key={`koszyk-${p.id}`} produkt={p} onZmianaRozmiaru={setWybranyRozmiar} />
+        <DodajDoKoszyka key={`koszyk-${p.id}`} produkt={p} onZmianaRozmiaru={setWybranyRozmiar} onDodano={(r) => setDodany({ rozmiar: r })} />
+        {dodany && kompletDlaRozmiaru.length ? (
+          <DoKompletu propozycje={kompletDlaRozmiaru} szukana={czescStroju(p) === "gora" ? "dol" : "gora"} rozmiar={dodany.rozmiar} className="-mt-4 mb-6" />
+        ) : null}
         <ZapytajDoradce nazwa={p.nazwa} />
 
         <ul className="mt-2 flex flex-col gap-2 border-t border-linia pt-5 md:mt-6 md:pt-6">

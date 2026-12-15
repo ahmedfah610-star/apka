@@ -20,6 +20,8 @@ import { pobierzKatalog } from "@/lib/katalogKlient";
 import { pomiarKoszyka } from "@/lib/analityka";
 import { pozycjaPomiaru } from "@/components/DodajDoKoszyka";
 import { DobierzDoDarmowej } from "@/components/DobierzDoDarmowej";
+import { DoKompletu } from "@/components/DoKompletu";
+import { kompletDoKoszyka } from "@/lib/doKompletu";
 
 const ZAUFANIE = [
   { t: "Wysyłka w 1–2 dni robocze", o: "InPost, ORLEN, DPD, Pocztex, DHL" },
@@ -65,6 +67,15 @@ export default function StronaKoszyka() {
     zgloszonyKoszyk.current = true;
     pomiarKoszyka("view_cart", pozycjeZDanymi.map(({ poz, produkt }) => ({ ...pozycjaPomiaru(produkt!, poz.ilosc), rozmiar: poz.rozmiar })));
   }, [katalogGotowy, pozycjeZDanymi]);
+
+  // „Do kompletu”: męska góra bez spodni (albo spodnie bez góry) → propozycje w pasującym rozmiarze.
+  // Liczone przy wejściu i po zmianie zawartości koszyka; po dodaniu propozycji lista znika (komplet gotowy).
+  const kluczKoszyka = pozycje.map((x) => `${x.id}:${x.rozmiar ?? ""}`).join("|");
+  const komplet = useMemo(
+    () => (katalogGotowy ? kompletDoKoszyka(katalog, pozycjeZDanymi as { poz: { id: string; rozmiar?: string }; produkt: Produkt }[]) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [katalogGotowy, katalog, kluczKoszyka],
+  );
 
   // Ile sztuk jest na stanie dla pozycji (null = brak danych o stanie).
   const dostepneDla = (poz: { rozmiar?: string }, p: Produkt): number | null => {
@@ -240,6 +251,8 @@ export default function StronaKoszyka() {
                   </div>
                 ))}
               </div>
+
+              {komplet ? <DoKompletu propozycje={komplet.propozycje} szukana={komplet.szukana} rozmiar={komplet.rozmiar} className="mt-5" /> : null}
 
               {katalogGotowy && doDarmowej > 0 ? (
                 <DobierzDoDarmowej katalog={katalog} koszyk={pozycjeZDanymi as { poz: { id: string; rozmiar?: string }; produkt: Produkt }[]} brakuje={doDarmowej} />

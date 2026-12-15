@@ -12,6 +12,7 @@ import { kluczWariantu, zwinWarianty } from "@/lib/warianty";
 import { nizszeNaglowki, zdjeciaOpisuZGalerii } from "@/lib/opis";
 import { zdjecie } from "@/lib/zdjecia";
 import { OPIS_KLASA } from "@/lib/opisStyl";
+import { kandydaciDoKompletu } from "@/lib/doKompletu";
 
 
 /** Opis produktu przygotowany na serwerze (zdjęcia z galerii, niższe nagłówki). */
@@ -62,7 +63,7 @@ export function WidokProduktu({ produkt, wszystkie, rodzinaPelna = [] }: { produ
       </div>
 
       <div className="mx-auto max-w-content pb-8 md:px-12 md:pb-20">
-        <PanelZakupu warianty={rodzina} startId={p.id} />
+        <PanelZakupu warianty={rodzina} startId={p.id} doKompletu={kandydaciDoKompletu(p, wszystkie)} />
       </div>
 
       {/* Pełny opis — osobna, pełnowymiarowa sekcja (zdjęcia wyśrodkowane i wyrównane). */}

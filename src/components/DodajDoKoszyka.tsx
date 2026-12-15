@@ -32,7 +32,16 @@ export const pozycjaPomiaru = (p: Produkt, ilosc = 1) => ({
   kategoria: p.kategoria,
 });
 
-export function DodajDoKoszyka({ produkt, onZmianaRozmiaru }: { produkt: Produkt; onZmianaRozmiaru?: (rozmiar: string | undefined) => void }) {
+export function DodajDoKoszyka({
+  produkt,
+  onZmianaRozmiaru,
+  onDodano,
+}: {
+  produkt: Produkt;
+  onZmianaRozmiaru?: (rozmiar: string | undefined) => void;
+  /** Po udanym dodaniu do koszyka (np. propozycje „do kompletu”). */
+  onDodano?: (rozmiar: string | undefined) => void;
+}) {
   const { dodaj, pozycje } = useKoszyk();
   const maRozmiary = !!produkt.rozmiary && produkt.rozmiary.length > 0;
   const sr = produkt.stanRozmiary ?? null;
@@ -126,6 +135,7 @@ export function DodajDoKoszyka({ produkt, onZmianaRozmiaru }: { produkt: Produkt
     dodaj(produkt.id, rozmiar, 1);
     pomiarProduktu("add_to_cart", { ...pozycjaPomiaru(produkt), rozmiar });
     licz(produkt.id, "k");
+    onDodano?.(rozmiar);
     setDodano(true);
     setBlad(false);
     setTimeout(() => setDodano(false), 2500);
