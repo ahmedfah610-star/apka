@@ -32,3 +32,19 @@ export function dopasujDoStanu<T extends Pozycja>(pozycje: T[], katalog: Map<str
   });
   return { pozycje: zmniejszone ? wynik : pozycje, zmniejszone };
 }
+
+/**
+ * Zmiana rozmiaru pozycji w koszyku (pozycja zostaje na swoim miejscu). Gdy nowy rozmiar już jest
+ * w koszyku — łączymy ilości. Ilość nie przekracza `maks` (stan nowego rozmiaru), minimum 1 szt.
+ */
+export function zmienRozmiarPozycji<T extends Pozycja>(pozycje: T[], id: string, stary: string | undefined, nowy: string, maks: number | null = null): T[] {
+  const ten = (p: Pozycja, r?: string) => p.id === id && (p.rozmiar ?? "") === (r ?? "");
+  const zrodlo = pozycje.find((p) => ten(p, stary));
+  if (!zrodlo || (stary ?? "") === nowy) return pozycje;
+  const cel = pozycje.find((p) => ten(p, nowy));
+  const przytnij = (n: number) => (maks !== null && maks > 0 ? Math.min(n, maks) : n);
+  if (cel) {
+    return pozycje.filter((p) => !ten(p, stary)).map((p) => (ten(p, nowy) ? { ...p, ilosc: przytnij(p.ilosc + zrodlo.ilosc) } : p));
+  }
+  return pozycje.map((p) => (ten(p, stary) ? { ...p, rozmiar: nowy, ilosc: przytnij(p.ilosc) } : p));
+}

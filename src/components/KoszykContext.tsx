@@ -6,7 +6,7 @@ import { pobierzKatalog } from "@/lib/katalogKlient";
 import { useAuth } from "@/components/AuthContext";
 import { sbBrowser } from "@/lib/supabaseBrowser";
 import { aktywujKodAutomatyczny } from "@/lib/kodAutomatyczny";
-import { dopasujDoStanu } from "@/lib/koszykStan";
+import { dopasujDoStanu, zmienRozmiarPozycji } from "@/lib/koszykStan";
 import { odejmijKupione } from "@/lib/koszykPoZakupie";
 
 export interface PozycjaKoszyka {
@@ -21,6 +21,8 @@ interface KoszykCtx {
   dodaj: (id: string, rozmiar?: string, ilosc?: number) => void;
   usun: (id: string, rozmiar?: string) => void;
   ustawIlosc: (id: string, rozmiar: string | undefined, ilosc: number) => void;
+  /** Zmiana rozmiaru pozycji; `maks` = stan nowego rozmiaru (ilość zostaje przycięta). */
+  zmienRozmiar: (id: string, stary: string | undefined, nowy: string, maks?: number | null) => void;
   wyczysc: () => void;
   liczbaSztuk: number;
   suma: number;
@@ -152,6 +154,10 @@ export function KoszykProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
+  const zmienRozmiar = useCallback((id: string, stary: string | undefined, nowy: string, maks: number | null = null) => {
+    setPozycje((prev) => zmienRozmiarPozycji(prev, id, stary, nowy, maks));
+  }, []);
+
   const wyczysc = useCallback(() => setPozycje([]), []);
 
   const { liczbaSztuk, suma } = useMemo(() => {
@@ -166,7 +172,7 @@ export function KoszykProvider({ children }: { children: React.ReactNode }) {
     return { liczbaSztuk: szt, suma: s };
   }, [pozycje, katalog]);
 
-  const wartosc: KoszykCtx = { pozycje, gotowy: gotowe, dodaj, usun, ustawIlosc, wyczysc, liczbaSztuk, suma, usunieteNiedostepne, zmniejszoneIlosci, usunKupione };
+  const wartosc: KoszykCtx = { pozycje, gotowy: gotowe, dodaj, usun, ustawIlosc, zmienRozmiar, wyczysc, liczbaSztuk, suma, usunieteNiedostepne, zmniejszoneIlosci, usunKupione };
   return <Kontekst.Provider value={wartosc}>{children}</Kontekst.Provider>;
 }
 

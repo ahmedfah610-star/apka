@@ -30,7 +30,7 @@ const ZAUFANIE = [
 ];
 
 export default function StronaKoszyka() {
-  const { pozycje, usun, ustawIlosc, usunieteNiedostepne, zmniejszoneIlosci } = useKoszyk();
+  const { pozycje, usun, ustawIlosc, zmienRozmiar, usunieteNiedostepne, zmniejszoneIlosci } = useKoszyk();
   // Test: kod dodany automatycznie po włożeniu do koszyka — pokazujemy rabat już tutaj (serwer liczy go sam przy zamówieniu).
   const [kodAuto, setKodAuto] = useState<{ kod: string; procent: number } | null>(null);
   useEffect(() => {
@@ -197,10 +197,40 @@ export default function StronaKoszyka() {
                           {produkt!.kolor ? (
                             <span className="mr-1.5 mt-1.5 inline-block rounded-md border border-linia-2 px-2 py-0.5 text-[12px] text-ink-2">kolor: {produkt!.kolor}</span>
                           ) : null}
-                          {poz.rozmiar ? (
+                          {poz.rozmiar && (produkt!.rozmiary?.length ?? 0) > 1 ? (
+                            <label className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] text-ink-2">
+                              rozmiar
+                              <select
+                                value={poz.rozmiar}
+                                onChange={(e) => {
+                                  const nowy = e.target.value;
+                                  zmienRozmiar(poz.id, poz.rozmiar, nowy, katalogGotowy ? dostepneDla({ rozmiar: nowy }, produkt!) : null);
+                                }}
+                                aria-label={`Rozmiar: ${produkt!.nazwa}`}
+                                className="min-h-[32px] rounded-md border border-linia-2 bg-white px-2 py-0.5 text-[13px] font-semibold text-ink hover:border-ink"
+                              >
+                                {produkt!.rozmiary!.map((r) => {
+                                  const d = katalogGotowy ? dostepneDla({ rozmiar: r }, produkt!) : null;
+                                  const brak = d !== null && d <= 0;
+                                  return (
+                                    <option key={r} value={r} disabled={brak && r !== poz.rozmiar}>
+                                      {r}
+                                      {brak ? " — brak" : d !== null ? ` — ${d} szt.` : ""}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                            </label>
+                          ) : poz.rozmiar ? (
                             <span className="mt-1.5 inline-block rounded-md border border-linia-2 px-2 py-0.5 text-[12px] text-ink-2">rozmiar {poz.rozmiar}</span>
                           ) : null}
-                          <p className="mt-1.5 text-[13px] text-ink-2">{formatCena(produkt!.cena)} zł / szt.</p>
+                          <p className="mt-1.5 text-[13px] text-ink-2">
+                            {formatCena(produkt!.cena)} zł / szt.
+                            {(() => {
+                              const d = katalogGotowy ? dostepneDla(poz, produkt!) : null;
+                              return d !== null && d > 0 ? <span> · na stanie: {d} szt.</span> : null;
+                            })()}
+                          </p>
                           {(() => {
                             const d = katalogGotowy ? dostepneDla(poz, produkt!) : null;
                             if (d === null || poz.ilosc <= d) return null;
