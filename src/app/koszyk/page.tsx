@@ -190,7 +190,7 @@ export default function StronaKoszyka() {
 
                     <div className="flex flex-1 flex-col">
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <Link href={urlProduktu(produkt!)} className="block text-[15px] font-semibold leading-snug no-underline text-ink hover:text-akcent">
                             {produkt!.nazwa}
                           </Link>
@@ -198,7 +198,7 @@ export default function StronaKoszyka() {
                             <span className="mr-1.5 mt-1.5 inline-block rounded-md border border-linia-2 px-2 py-0.5 text-[12px] text-ink-2">kolor: {produkt!.kolor}</span>
                           ) : null}
                           {poz.rozmiar && (produkt!.rozmiary?.length ?? 0) > 1 ? (
-                            <label className="mt-1.5 inline-flex items-center gap-1.5 text-[12px] text-ink-2">
+                            <label className="mt-1.5 inline-flex max-w-full items-center gap-1.5 text-[12px] text-ink-2">
                               rozmiar
                               <select
                                 value={poz.rozmiar}
@@ -207,7 +207,7 @@ export default function StronaKoszyka() {
                                   zmienRozmiar(poz.id, poz.rozmiar, nowy, katalogGotowy ? dostepneDla({ rozmiar: nowy }, produkt!) : null);
                                 }}
                                 aria-label={`Rozmiar: ${produkt!.nazwa}`}
-                                className="min-h-[32px] rounded-md border border-linia-2 bg-white px-2 py-0.5 text-[13px] font-semibold text-ink hover:border-ink"
+                                className="min-h-[32px] min-w-0 max-w-full rounded-md border border-linia-2 bg-white px-2 py-0.5 text-[13px] font-semibold text-ink hover:border-ink"
                               >
                                 {produkt!.rozmiary!.map((r) => {
                                   const d = katalogGotowy ? dostepneDla({ rozmiar: r }, produkt!) : null;
