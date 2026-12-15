@@ -198,7 +198,7 @@ export default function StronaKoszyka() {
                             <span className="mr-1.5 mt-1.5 inline-block rounded-md border border-linia-2 px-2 py-0.5 text-[12px] text-ink-2">kolor: {produkt!.kolor}</span>
                           ) : null}
                           {poz.rozmiar && (produkt!.rozmiary?.length ?? 0) > 1 ? (
-                            <label className="mt-1.5 flex max-w-[230px] items-center gap-1.5 text-[12px] text-ink-2">
+                            <label className="mt-1.5 flex max-w-[170px] items-center gap-1.5 text-[12px] text-ink-2">
                               rozmiar
                               <select
                                 value={poz.rozmiar}
@@ -215,7 +215,7 @@ export default function StronaKoszyka() {
                                   return (
                                     <option key={r} value={r} disabled={brak && r !== poz.rozmiar}>
                                       {r}
-                                      {brak ? " — brak" : d !== null ? ` — ${d} szt.` : ""}
+                                      {brak ? " — brak" : ""}
                                     </option>
                                   );
                                 })}
