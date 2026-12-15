@@ -18,6 +18,8 @@ export interface Kolekcja {
   dopasuj?: (p: Produkt) => boolean; // własna reguła zamiast kluczy (np. ciepłe ubranka na zimę)
   priorytet?: (p: Produkt) => number; // kolejność na stronie: wyższy wynik wyżej (przy równym — kolejność katalogu)
   grupa?: "prezenty"; // kolekcje z tej samej grupy linkują się nawzajem w „Zobacz też” w pierwszej kolejności
+  podkolekcje?: string[]; // slugi węższych kolekcji — przyciski nad listą (np. „z kapturem” na stronie bluz)
+  // W `opis` i `krotko` można użyć {odCeny} — najniższa cena dostępnego produktu z kolekcji (np. „39,99 zł”).
   faq: { q: string; a: string }[];
 }
 
@@ -100,6 +102,15 @@ const FAQ_ROZMIAR_PREZENT = {
 const FAQ_DOSTAWA = {
   q: "Jak szybko dotrze zamówienie?",
   a: "Wysyłamy w 1–2 dni robocze przez InPost, ORLEN Paczka, DPD lub DHL. Darmowa dostawa od {darmowaOd}, a na zwrot masz 14 dni.",
+};
+
+const FAQ_ROZMIAR_LACZONY = {
+  q: "Co oznacza rozmiar M/L, L/XL albo 2XL/3XL?",
+  a: "To rozmiar łączony — jedna bluza pasuje na dwa sąsiednie rozmiary, np. L/XL na osoby noszące L lub XL. Krój jest luźniejszy i swobodny. Jeśli wolisz bluzę bardziej dopasowaną, porównaj wymiary w centymetrach podane przy każdym rozmiarze.",
+};
+const FAQ_BLUZY_DUZE = {
+  q: "Jakie są największe rozmiary bluz?",
+  a: "Największy rozmiar bluz to 2XL/3XL — mamy go w kangurkach z kapturem i w sportowych bluzach bez kaptura. Większe rozmiary (do 6XL) znajdziesz wśród swetrów i spodni dresowych w kolekcji odzieży męskiej w dużych rozmiarach.",
 };
 
 // Rozmiary 3XL i większe (także łączone, np. „2XL/3XL").
@@ -540,14 +551,83 @@ export const KOLEKCJE: Kolekcja[] = [
   {
     slug: "bluzy-meskie",
     h1: "Bluzy męskie",
-    tytul: "Bluzy męskie — z kapturem, rozpinane i bez kaptura",
-    opis: "Bluzy męskie z kapturem i rozpinane — ciepłe, wygodne, od M do 7XL. Wymiary w cm przy każdym rozmiarze, wysyłka w 1–2 dni. Wybierz swoją!",
-    krotko: "Bluzy z kapturem i rozpinane — ciepłe, wygodne, od M do 7XL.",
+    tytul: "Bluzy męskie — z kapturem, kangurki i college",
+    opis: "Bluzy męskie z kapturem (kangurki i rozpinane), sportowe i college bez kaptura — od {odCeny}. Rozmiary M/L do 2XL/3XL, wysyłka w 1–2 dni, 14 dni na zwrot.",
+    krotko: "Bluzy z kapturem, rozpinane, sportowe i college — od {odCeny}, w rozmiarach od M/L do 2XL/3XL.",
     wstep:
-      "Bluza męska to najwygodniejsza warstwa na chłodniejsze dni. Mamy bluzy z kapturem i kieszenią kangurką, bluzy rozpinane na zamek oraz modele bez kaptura — także sportowe i w stylu college. Ciepłe, miękkie od środka dzianiny sprawdzają się na spacer, trening i do domu. Bluzy młodzieżowe i męskie dobierzesz po wymiarach w centymetrach podanych przy każdym rozmiarze.",
+      "Bluza męska to najwygodniejsza warstwa na chłodniejsze dni — na spacer, do szkoły, na trening i do domu. W kolekcji są bluzy z kapturem i kieszenią kangurką (biała, czarna, granatowa), ciepłe bluzy rozpinane na zamek z kapturem, sportowe bluzy bez kaptura z nadrukiem oraz bluzy w stylu college z napisem Baseball College. Większość modeli ma rozmiary łączone — M/L, L/XL, XL/XXL i 2XL/3XL — z luźniejszym krojem, który pasuje na dwa sąsiednie rozmiary. Przy każdym rozmiarze podajemy wymiary w centymetrach, więc bluzę dobierzesz bez przymierzania. Do bluzy dobierzesz też męskie spodnie dresowe w pasującym rozmiarze.",
     kategoria: "dorosli",
     klucze: ["bluza"],
-    faq: [FAQ_ROZMIAR_MESKI, FAQ_DUZE_ROZMIARY, FAQ_DOSTAWA],
+    podkolekcje: ["bluzy-meskie-z-kapturem", "bluzy-meskie-bez-kaptura", "bluzy-mlodziezowe-meskie", "spodnie-dresowe-meskie"],
+    faq: [
+      FAQ_ROZMIAR_LACZONY,
+      {
+        q: "Bluza z kapturem czy bez kaptura?",
+        a: "Bluza z kapturem lepiej chroni przed wiatrem i sprawdza się na dwór, a rozpinana łatwo zdjąć w autobusie czy sklepie. Bluza bez kaptura (sportowa lub college) lepiej wygląda pod kurtką i do szkoły czy pracy — kaptur nie zbiera się pod kołnierzem.",
+      },
+      FAQ_ROZMIAR_MESKI,
+      FAQ_BLUZY_DUZE,
+      FAQ_DOSTAWA,
+    ],
+  },
+  {
+    slug: "bluzy-meskie-z-kapturem",
+    h1: "Bluzy męskie z kapturem",
+    tytul: "Bluza męska z kapturem — kangurki i rozpinane",
+    opis: "Bluzy męskie z kapturem: kangurki z dużą kieszenią i ciepłe bluzy rozpinane na zamek — od {odCeny}. Rozmiary M/L do 2XL/3XL, wysyłka w 1–2 dni.",
+    krotko: "Kangurki z dużą kieszenią i ciepłe bluzy rozpinane z kapturem — od {odCeny}.",
+    wstep:
+      "Bluza z kapturem to klasyk na chłodne dni. Mamy dwa rodzaje: wkładane przez głowę kangurki z dużą kieszenią z przodu — w kolorze białym, czarnym i granatowym — oraz ciepłe bluzy rozpinane na zamek z kapturem, które łatwo zdjąć w środku. Kaptur osłania przed wiatrem, a luźny krój pozwala założyć pod spód koszulkę z długim rękawem. Rozmiary są łączone (np. L/XL), a wymiary w centymetrach znajdziesz przy każdym rozmiarze.",
+    kategoria: "dorosli",
+    klucze: ["bluza z kapturem", "kangur"],
+    dopasuj: (p) => ma(p, "bluza") && ma(p, "kaptur") && !ma(p, "bez kaptura"),
+    faq: [
+      {
+        q: "Czym różni się kangurka od bluzy rozpinanej?",
+        a: "Kangurka jest wkładana przez głowę i ma jedną dużą kieszeń z przodu. Bluza rozpinana ma zamek na całej długości — łatwiej ją zdjąć i nosić rozpiętą na koszulkę.",
+      },
+      FAQ_ROZMIAR_LACZONY,
+      FAQ_DOSTAWA,
+    ],
+  },
+  {
+    slug: "bluzy-meskie-bez-kaptura",
+    h1: "Bluzy męskie bez kaptura",
+    tytul: "Bluza męska bez kaptura — sportowe i college",
+    opis: "Bluzy męskie bez kaptura: sportowe z nadrukiem i bluzy college Baseball College — od {odCeny}. Rozmiary M/L do 2XL/3XL, wysyłka w 1–2 dni.",
+    krotko: "Sportowe bluzy z nadrukiem i bluzy w stylu college — wkładane przez głowę, od {odCeny}.",
+    wstep:
+      "Bluza bez kaptura dobrze wygląda pod kurtką, do szkoły i do pracy — nic nie zbiera się pod kołnierzem. W tej kolekcji są sportowe bluzy męskie z długim rękawem i nadrukiem (czarne, granatowe, szare) oraz bluzy w stylu college z napisem Baseball College. To ciepłe bluzy wkładane przez głowę, z rozmiarami łączonymi od M/L do 2XL/3XL. Wymiary w centymetrach podajemy przy każdym rozmiarze.",
+    kategoria: "dorosli",
+    klucze: ["bez kaptura", "college"],
+    dopasuj: (p) => ma(p, "bluza") && ma(p, "bez kaptura"),
+    faq: [
+      {
+        q: "Jak nosić bluzę college?",
+        a: "Bluza college pasuje do jeansów, spodni dresowych i chinosów. Pod spód możesz założyć koszulkę, a na wierzch kurtkę — bez kaptura nic się pod nią nie gniecie.",
+      },
+      FAQ_ROZMIAR_LACZONY,
+      FAQ_DOSTAWA,
+    ],
+  },
+  {
+    slug: "bluzy-mlodziezowe-meskie",
+    h1: "Bluzy młodzieżowe męskie",
+    tytul: "Bluzy młodzieżowe męskie — kangurki i college",
+    opis: "Bluzy młodzieżowe dla chłopaka i nastolatka: kangurki z kapturem i bluzy college — od {odCeny}. Rozmiary od M/L, wysyłka w 1–2 dni, 14 dni na zwrot.",
+    krotko: "Bluzy dla nastolatka i chłopaka: kangurki z kapturem i bluzy college — od {odCeny}.",
+    wstep:
+      "Bluzy młodzieżowe w męskich rozmiarach — dla nastolatków, którzy wyrośli już z ubranek dziecięcych, i dla dorosłych, którzy lubią luźny, sportowy styl. Są tu kangurki z kapturem w kolorze białym, czarnym i granatowym oraz bluzy college z napisem Baseball College. Najmniejszy rozmiar to M/L, a wymiary w centymetrach przy każdym rozmiarze pomogą porównać bluzę z tą, którą nastolatek nosi teraz.",
+    kategoria: "dorosli",
+    klucze: ["mlodziez"],
+    faq: [
+      {
+        q: "Jaki rozmiar bluzy dla nastolatka?",
+        a: "Najmniejszy rozmiar męski to u nas M/L. Najprościej zmierzyć na płasko bluzę, którą nastolatek nosi teraz (szerokość pod pachami i długość), i porównać z wymiarami w centymetrach na karcie produktu.",
+      },
+      FAQ_ROZMIAR_LACZONY,
+      FAQ_DOSTAWA,
+    ],
   },
   {
     slug: "spodnie-dresowe-meskie",
@@ -590,3 +670,13 @@ export const KOLEKCJE: Kolekcja[] = [
     ],
   },
 ];
+
+/** Główna kolekcja męska produktu (bluzy / swetry / spodnie) — do okruszków na karcie produktu. */
+export function kolekcjaMeska(p: Produkt): Kolekcja | undefined {
+  if (p.kategoria !== "dorosli") return undefined;
+  for (const slug of ["bluzy-meskie", "swetry-meskie", "spodnie-dresowe-meskie"]) {
+    const k = znajdzKolekcje(slug);
+    if (k && produktyKolekcji([p], k).length) return k;
+  }
+  return undefined;
+}

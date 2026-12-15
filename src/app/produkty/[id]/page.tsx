@@ -10,6 +10,7 @@ import { najtanszaDostawa } from "@/lib/dostawa";
 import { pobierzDostawe } from "@/lib/dostawaDb";
 import { BAZA_URL, NAZWA_SKLEPU, jsonLd, opisMetaProduktu } from "@/lib/seo";
 import { rozmiaryNaStanie } from "@/lib/hitTygodnia";
+import { kolekcjaMeska } from "@/data/kolekcje";
 
 // Zasady dostawy i zwrotu wg schema.org (wymagane przez Google Merchant listings).
 // Cena = najtańsza widoczna dostawa z ustawień sklepu.
@@ -91,6 +92,7 @@ async function celScalenia(p: Produkt): Promise<Produkt | null> {
 }
 
 function daneProduktu(p: Produkt, opinie: Opinia[], najtanszaDostawaZl: number) {
+  const kolMeska = kolekcjaMeska(p);
   const zdjecia = p.zdjecia?.length ? p.zdjecia : p.zdjecie ? [p.zdjecie] : [];
   const dostepny = p.stan === undefined || p.stan === null || p.stan > 0;
   const ag = agregat(opinie);
@@ -143,7 +145,8 @@ function daneProduktu(p: Produkt, opinie: Opinia[], najtanszaDostawaZl: number) 
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "Produkty", item: `${BAZA_URL}/produkty` },
         { "@type": "ListItem", position: 2, name: KATEGORIE_LABEL[p.kategoria], item: `${BAZA_URL}/produkty?kategoria=${p.kategoria}` },
-        { "@type": "ListItem", position: 3, name: p.nazwa, item: `${BAZA_URL}${urlProduktu(p)}` },
+        ...(kolMeska ? [{ "@type": "ListItem", position: 3, name: kolMeska.h1, item: `${BAZA_URL}/kolekcje/${kolMeska.slug}` }] : []),
+        { "@type": "ListItem", position: kolMeska ? 4 : 3, name: p.nazwa, item: `${BAZA_URL}${urlProduktu(p)}` },
       ],
     },
   ];

@@ -9,6 +9,17 @@ import { katalogWidoczny } from "@/lib/produktyDb";
 import { BAZA_URL, jsonLd } from "@/lib/seo";
 import { zProgiem } from "@/lib/dostawa";
 import { pobierzDostawe } from "@/lib/dostawaDb";
+import { formatCena } from "@/lib/filtrowanie";
+import { urlProduktu } from "@/lib/adresProduktu";
+import type { Produkt } from "@/data/produkty";
+
+/** {odCeny} w opisie → najniższa cena dostępnego produktu z kolekcji („39,99 zł”); bez produktów — fraza znika. */
+function zCena(tekst: string, produkty: Produkt[]): string {
+  if (!tekst.includes("{odCeny}")) return tekst;
+  const ceny = produkty.filter((p) => p.stan !== 0 && p.cena > 0).map((p) => p.cena);
+  if (!ceny.length) return tekst.replace(/\s*[—–-]?\s*od \{odCeny\}/g, "").replace("{odCeny}", "");
+  return tekst.replaceAll("{odCeny}", `${formatCena(Math.min(...ceny))} zł`);
+}
 
 // ISR — treść statyczna, produkty odświeżane co 5 minut.
 export const revalidate = 900;
@@ -17,14 +28,15 @@ export function generateStaticParams() {
   return KOLEKCJE.map((k) => ({ slug: k.slug }));
 }
 
-export function generateMetadata({ params }: { params: { slug: string } }): Metadata {
+export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const k = znajdzKolekcje(params.slug);
   if (!k) return { title: "Kolekcja" };
+  const opis = k.opis.includes("{odCeny}") ? zCena(k.opis, produktyKolekcji(await katalogWidoczny(), k)) : k.opis;
   return {
     title: k.tytul,
-    description: k.opis,
+    description: opis,
     alternates: { canonical: `/kolekcje/${k.slug}` },
-    openGraph: { title: `${k.tytul} — bobas-shopping`, description: k.opis, url: `${BAZA_URL}/kolekcje/${k.slug}` },
+    openGraph: { title: `${k.tytul} — bobas-shopping`, description: opis, url: `${BAZA_URL}/kolekcje/${k.slug}` },
   };
 }
 
@@ -35,6 +47,8 @@ export default async function StronaKolekcji({ params }: { params: { slug: strin
   const [katalog, { darmowaOd }] = await Promise.all([katalogWidoczny(), pobierzDostawe()]);
   const faq = kol.faq.map((f) => ({ q: f.q, a: zProgiem(f.a, darmowaOd) }));
   const produkty = produktyKolekcji(katalog, kol);
+  const krotko = zCena(kol.krotko, produkty);
+  const podkolekcje = (kol.podkolekcje ?? []).map((slug) => KOLEKCJE.find((k) => k.slug === slug)).filter((k): k is (typeof KOLEKCJE)[number] => !!k);
 
   // Pozostałe kolekcje do linkowania wewnętrznego.
   // Najpierw kolekcje z tego samego działu (np. męskie przy męskich).
@@ -52,6 +66,18 @@ export default async function StronaKolekcji({ params }: { params: { slug: strin
         { "@type": "ListItem", position: 2, name: kol.h1, item: `${BAZA_URL}/kolekcje/${kol.slug}` },
       ],
     },
+    // Lista produktów kolekcji (Google łatwiej łączy stronę z kartami produktów).
+    ...(produkty.length
+      ? [
+          {
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            name: kol.h1,
+            numberOfItems: produkty.length,
+            itemListElement: produkty.slice(0, 30).map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${BAZA_URL}${urlProduktu(p)}`, name: p.nazwa })),
+          },
+        ]
+      : []),
     {
       "@context": "https://schema.org",
       "@type": "FAQPage",
@@ -73,7 +99,20 @@ export default async function StronaKolekcji({ params }: { params: { slug: strin
           <Link href="/produkty" className="no-underline hover:text-akcent">Produkty</Link> / <span className="text-ink">{kol.h1}</span>
         </nav>
         <h1 className="mb-3 text-[32px] font-extrabold tracking-tight md:text-[40px]">{kol.h1}</h1>
-        <p className="mb-2 max-w-3xl text-[15.5px] leading-relaxed text-ink-2">{kol.krotko}</p>
+        <p className="mb-2 max-w-3xl text-[15.5px] leading-relaxed text-ink-2">{krotko}</p>
+        {podkolekcje.length ? (
+          <div className="mb-3 mt-4 flex flex-wrap gap-2">
+            {podkolekcje.map((k) => (
+              <Link
+                key={k.slug}
+                href={`/kolekcje/${k.slug}`}
+                className="rounded-full border border-linia-2 bg-white px-4 py-2 text-[13.5px] font-medium text-ink no-underline transition-colors hover:border-ink hover:bg-szary"
+              >
+                {k.h1}
+              </Link>
+            ))}
+          </div>
+        ) : null}
         <p className="mb-7 text-[14px] text-ink-2">{produkty.length} {produkty.length === 1 ? "produkt" : "produktów"}</p>
       </div>
 

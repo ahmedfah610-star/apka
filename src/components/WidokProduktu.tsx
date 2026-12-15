@@ -13,6 +13,7 @@ import { nizszeNaglowki, zdjeciaOpisuZGalerii } from "@/lib/opis";
 import { zdjecie } from "@/lib/zdjecia";
 import { OPIS_KLASA } from "@/lib/opisStyl";
 import { kandydaciDoKompletu } from "@/lib/doKompletu";
+import { kolekcjaMeska } from "@/data/kolekcje";
 
 
 /** Opis produktu przygotowany na serwerze (zdjęcia z galerii, niższe nagłówki). */
@@ -35,6 +36,7 @@ export function WidokProduktu({ produkt, wszystkie, rodzinaPelna = [] }: { produ
   // czytany osobno nie zna swojej rodziny, więc przenosimy ją z wpisu w katalogu.
   const p: Produkt = { ...produkt, rodzina: wszystkie.find((x) => x.id === produkt.id)?.rodzina ?? produkt.rodzina };
   const kluczTego = kluczWariantu(p);
+  const kolMeska = kolekcjaMeska(p);
   // Rodzina wariantów koloru (ten sam model) — bieżący produkt zawsze w środku; inne kolory pełne (z opisem), gdy są.
   const pelne = new Map(rodzinaPelna.map((x) => [x.id, x]));
   const rodzina = [p, ...wszystkie.filter((x) => x.id !== p.id && kluczWariantu(x) === kluczTego).map((x) => (pelne.has(x.id) ? { ...pelne.get(x.id)!, rodzina: x.rodzina } : x))];
@@ -58,6 +60,14 @@ export function WidokProduktu({ produkt, wszystkie, rodzinaPelna = [] }: { produ
           <Link href={`/produkty?kategoria=${p.kategoria}`} className="no-underline hover:text-akcent">
             {KATEGORIE_LABEL[p.kategoria]}
           </Link>{" "}
+          {kolMeska ? (
+            <>
+              /{" "}
+              <Link href={`/kolekcje/${kolMeska.slug}`} className="no-underline hover:text-akcent">
+                {kolMeska.h1}
+              </Link>{" "}
+            </>
+          ) : null}
           <span className="hidden md:inline">/ <span className="text-ink">{p.nazwa}</span></span>
         </p>
       </div>
