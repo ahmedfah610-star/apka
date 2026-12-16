@@ -6,7 +6,7 @@ import { szacowanaDostawa } from "@/lib/dostawaTermin";
 import { ipZadania, wLimicie } from "@/lib/rateLimit";
 import { ZASADY, faqTekst, wiedzaBiezaca } from "@/lib/asystent/wiedza";
 import { NARZEDZIA, wykonaj, type KartaCzatu, type Promo } from "@/lib/asystent/narzedzia";
-import { LIMITY, ODPOWIEDZ_POZA_TEMATEM, liczbaPytan, obceKwoty, oczyscHistorie, znaczniki } from "@/lib/asystent/bezpieczenstwo";
+import { LIMITY, ODPOWIEDZ_POZA_TEMATEM, liczbaPytan, obceKwoty, oczyscHistorie, odpowiedzKoncowa, znaczniki } from "@/lib/asystent/bezpieczenstwo";
 import { UUID, ustawieniaDoradcy, wDziennymLimicie, zapiszTure, type Zuzycie } from "@/lib/asystent/magazyn";
 import { kosztDostawy } from "@/lib/dostawa";
 
@@ -101,6 +101,7 @@ export async function POST(req: Request) {
         }
       };
       let odpowiedz = "";
+      const odrzucone: string[] = []; // tekst sprzed wyszukiwania (zapas, gdy po wynikach model nic nie napisze)
       const karty: KartaCzatu[] = [];
       const bezWynikow: string[] = [];
       const ceny: number[] = [...kwotyDostaw];
@@ -146,6 +147,8 @@ export async function POST(req: Request) {
           if (!plynie && bufor && !(m.stop_reason === "tool_use" && szuka) && m.stop_reason !== "refusal") {
             odpowiedz += bufor;
             wyslij({ t: "tekst", d: bufor });
+          } else if (!plynie && bufor && m.stop_reason === "tool_use" && szuka) {
+            odrzucone.push(bufor);
           }
           zuzycie.we += m.usage.input_tokens ?? 0;
           zuzycie.wy += m.usage.output_tokens ?? 0;
@@ -180,11 +183,10 @@ export async function POST(req: Request) {
           });
           messages.push({ role: "user", content: wyniki });
         }
-        if (!odpowiedz.trim()) {
-          const t = karty.length ? "Oto, co mamy:" : "Nie udało mi się tego znaleźć — napisz proszę inaczej albo zapytaj o konkretny rozmiar.";
-          odpowiedz = t;
-          wyslij({ t: "tekst", d: t });
-        }
+        // Model nic nie dopisał po wynikach → odpowiedzią jest tekst sprzed wyszukiwania (albo prośba o szczegóły).
+        const koniec = odpowiedzKoncowa(odpowiedz, odrzucone, karty.length > 0);
+        odpowiedz = koniec.tekst;
+        if (koniec.doWyslania) wyslij({ t: "tekst", d: koniec.doWyslania });
       } catch (e) {
         blad = true;
         if (!req.signal.aborted) {

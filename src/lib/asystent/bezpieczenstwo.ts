@@ -10,7 +10,7 @@ export const LIMITY = {
   naIpNaDzien: 80,
   dziennieWSklepie: 3000, // wszystkie wiadomości w sklepie w ciągu doby (bezpiecznik kosztów)
   bajtowZadania: 40_000,
-  iteracjiNarzedzi: 4,
+  iteracjiNarzedzi: 5, // zwykła ścieżka: szczegóły → szukanie → karty → odpowiedź (4) + zapas
   maxTokens: 2000,
 };
 
@@ -94,4 +94,19 @@ export function znaczniki(o: {
   if (o.obce.length) z.add("cena");
   if (/zwrot|reklamac|wymian|zamówieni[ea] (nr|numer)|gdzie (jest )?(moja )?paczk|nie (przysz|dosz)ł|człowiek|konsultant|rozmow[aę] z (kimś|osobą)/i.test(o.pytanie)) z.add("czlowiek");
   return [...z];
+}
+
+/** Tekst, gdy model nie zostawił odpowiedzi — nie obiecujemy „nie znalazłem”, tylko prosimy o szczegóły. */
+export const ODPOWIEDZ_AWARYJNA = "Pomogę dobrać rozmiar — napisz proszę, ile dziecko ma wzrostu albo miesięcy (a przy odzieży męskiej: jaki rozmiar zwykle nosisz).";
+
+/**
+ * Końcowa odpowiedź doradcy. Tekst napisany przed wyszukiwaniem odrzucamy, bo zwykle powtarza się po wynikach —
+ * ale gdy model po wynikach nic już nie dopisał (uznał, że odpowiedział), ten tekst JEST odpowiedzią.
+ */
+export function odpowiedzKoncowa(odpowiedz: string, odrzucone: string[], saKarty: boolean): { tekst: string; doWyslania: string } {
+  if (odpowiedz.trim()) return { tekst: odpowiedz, doWyslania: "" };
+  const ostatnie = [...odrzucone].reverse().find((t) => t.trim());
+  if (ostatnie) return { tekst: ostatnie.trim(), doWyslania: ostatnie.trim() };
+  const t = saKarty ? "Oto, co mamy:" : ODPOWIEDZ_AWARYJNA;
+  return { tekst: t, doWyslania: t };
 }

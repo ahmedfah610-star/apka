@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Produkt } from "@/data/produkty";
-import { liczbaPytan, maskuj, obceKwoty, oczyscHistorie, znaczniki, ODPOWIEDZ_POZA_TEMATEM, LIMITY } from "@/lib/asystent/bezpieczenstwo";
+import { liczbaPytan, maskuj, obceKwoty, oczyscHistorie, odpowiedzKoncowa, znaczniki, ODPOWIEDZ_AWARYJNA, ODPOWIEDZ_POZA_TEMATEM, LIMITY } from "@/lib/asystent/bezpieczenstwo";
 import { pokazProdukty, szczegolyProduktu, szukajProduktow, wykonaj, rozmiaryNaStanie } from "@/lib/asystent/narzedzia";
 import { czyTestowa, podsumujRozmowe, statystyki, zakupyPoRozmowach, pasuje, type WierszRozmowy } from "@/lib/asystent/panel";
 import { poprawUstawienia, UUID } from "@/lib/asystent/magazyn";
@@ -201,5 +201,21 @@ describe("doradca AI — rozmowy testowe", () => {
     expect(czyTestowa({ grupa: "z", wiadomosci: [{ rola: "klient", tekst: "body kocham babcię 68 czerwone" }] })).toBe(true);
     expect(czyTestowa({ grupa: "z", wiadomosci: [{ rola: "klient", tekst: "body kocham babcię 68" }] })).toBe(false);
     expect(czyTestowa({ grupa: null, wiadomosci: null })).toBe(false);
+  });
+});
+
+describe("odpowiedź końcowa doradcy", () => {
+  it("zwykła odpowiedź zostaje bez zmian", () => {
+    expect(odpowiedzKoncowa("Wybierz 56.", ["Sprawdzam…"], false)).toEqual({ tekst: "Wybierz 56.", doWyslania: "" });
+  });
+  it("model nic nie dopisał po wyszukiwaniu → odpowiedzią jest tekst sprzed wyszukiwania", () => {
+    const r = odpowiedzKoncowa("", ["Ten komplet jest tylko w rozmiarze 56 (0–1 miesiąc)."], false);
+    expect(r.tekst).toBe("Ten komplet jest tylko w rozmiarze 56 (0–1 miesiąc).");
+    expect(r.doWyslania).toBe(r.tekst);
+  });
+  it("bez żadnego tekstu: karty → „Oto, co mamy”, bez kart → prośba o wzrost/wiek, nie „nie znalazłem”", () => {
+    expect(odpowiedzKoncowa("", [], true).tekst).toBe("Oto, co mamy:");
+    expect(odpowiedzKoncowa(" ", [], false).tekst).toBe(ODPOWIEDZ_AWARYJNA);
+    expect(ODPOWIEDZ_AWARYJNA).not.toMatch(/nie udało/i);
   });
 });
