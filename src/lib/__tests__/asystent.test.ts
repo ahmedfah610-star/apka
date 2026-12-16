@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Produkt } from "@/data/produkty";
-import { liczbaPytan, maskuj, obceKwoty, oczyscHistorie, odpowiedzKoncowa, znaczniki, ODPOWIEDZ_AWARYJNA, ODPOWIEDZ_POZA_TEMATEM, LIMITY } from "@/lib/asystent/bezpieczenstwo";
+import { liczbaPytan, maskuj, obceKwoty, oczyscHistorie, odpowiedzKoncowa, zlozOdpowiedz, znaczniki, ODPOWIEDZ_AWARYJNA, ODPOWIEDZ_POZA_TEMATEM, LIMITY } from "@/lib/asystent/bezpieczenstwo";
 import { pokazProdukty, szczegolyProduktu, szukajProduktow, wykonaj, rozmiaryNaStanie } from "@/lib/asystent/narzedzia";
 import { czyTestowa, podsumujRozmowe, statystyki, zakupyPoRozmowach, pasuje, type WierszRozmowy } from "@/lib/asystent/panel";
 import { poprawUstawienia, UUID } from "@/lib/asystent/magazyn";
@@ -217,5 +217,19 @@ describe("odpowiedź końcowa doradcy", () => {
     expect(odpowiedzKoncowa("", [], true).tekst).toBe("Oto, co mamy:");
     expect(odpowiedzKoncowa(" ", [], false).tekst).toBe(ODPOWIEDZ_AWARYJNA);
     expect(ODPOWIEDZ_AWARYJNA).not.toMatch(/nie udało/i);
+  });
+});
+
+describe("bez powtórek przed i po kartach", () => {
+  const wstep = "Dla 3-miesięcznego dziecka zwykle wybierasz rozmiar 68 (wzrost około 62–68 cm). Poniżej kilka kompletów.";
+  it("pełna odpowiedź po wynikach → tylko ona", () => {
+    const po = "Dla 3-miesięcznego polecam rozmiar 68. Pokazałam cztery komplety w tym rozmiarze. Czy szukasz czegoś na co dzień, czy na okazję?";
+    expect(zlozOdpowiedz(po, [wstep])).toBe(po);
+  });
+  it("krótki dopisek po wynikach → wcześniejszy tekst + dopisek", () => {
+    expect(zlozOdpowiedz("Na co dzień czy na okazję?", [wstep])).toBe(`${wstep}\n\nNa co dzień czy na okazję?`);
+  });
+  it("bez tekstu przed narzędziami → bez zmian", () => {
+    expect(zlozOdpowiedz("Wybierz 56.", [])).toBe("Wybierz 56.");
   });
 });

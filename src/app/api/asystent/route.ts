@@ -6,7 +6,7 @@ import { szacowanaDostawa } from "@/lib/dostawaTermin";
 import { ipZadania, wLimicie } from "@/lib/rateLimit";
 import { ZASADY, faqTekst, wiedzaBiezaca } from "@/lib/asystent/wiedza";
 import { NARZEDZIA, wykonaj, type KartaCzatu, type Promo } from "@/lib/asystent/narzedzia";
-import { LIMITY, ODPOWIEDZ_POZA_TEMATEM, liczbaPytan, obceKwoty, oczyscHistorie, odpowiedzKoncowa, znaczniki } from "@/lib/asystent/bezpieczenstwo";
+import { LIMITY, ODPOWIEDZ_POZA_TEMATEM, liczbaPytan, obceKwoty, oczyscHistorie, odpowiedzKoncowa, zlozOdpowiedz, znaczniki } from "@/lib/asystent/bezpieczenstwo";
 import { UUID, ustawieniaDoradcy, wDziennymLimicie, zapiszTure, type Zuzycie } from "@/lib/asystent/magazyn";
 import { kosztDostawy } from "@/lib/dostawa";
 
@@ -141,14 +141,16 @@ export async function POST(req: Request) {
             }
           });
           const m = await s.finalMessage();
-          // Wstęp przed WYSZUKIWANIEM odrzucamy (powtarza się po wynikach); tekst przed samym
-          // pokazaniem kart to zwykle właściwa odpowiedź (np. „wybierz 74”) — ten zostaje.
-          const szuka = m.content.some((b) => b.type === "tool_use" && b.name !== "pokaz_produkty");
-          if (!plynie && bufor && !(m.stop_reason === "tool_use" && szuka) && m.stop_reason !== "refusal") {
-            odpowiedz += bufor;
-            wyslij({ t: "tekst", d: bufor });
-          } else if (!plynie && bufor && m.stop_reason === "tool_use" && szuka) {
-            odrzucone.push(bufor);
+          // Tekst przed narzędziami (szukanie, karty) czeka: po wynikach model zwykle pisze to samo jeszcze raz.
+          // Gdy właściwa odpowiedź przyjdzie — pokazujemy tylko ją (a przy krótkim dopisku: oba), bez powtórki.
+          if (!plynie && bufor && m.stop_reason !== "refusal") {
+            if (m.stop_reason === "tool_use") odrzucone.push(bufor);
+            else {
+              const t = zlozOdpowiedz(bufor, odrzucone);
+              odrzucone.length = 0;
+              odpowiedz += t;
+              wyslij({ t: "tekst", d: t });
+            }
           }
           zuzycie.we += m.usage.input_tokens ?? 0;
           zuzycie.wy += m.usage.output_tokens ?? 0;

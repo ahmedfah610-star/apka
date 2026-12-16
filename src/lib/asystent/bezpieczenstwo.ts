@@ -110,3 +110,13 @@ export function odpowiedzKoncowa(odpowiedz: string, odrzucone: string[], saKarty
   const t = saKarty ? "Oto, co mamy:" : ODPOWIEDZ_AWARYJNA;
   return { tekst: t, doWyslania: t };
 }
+
+/**
+ * Odpowiedź po wynikach narzędzi + tekst napisany PRZED nimi. Pełna odpowiedź po wynikach wystarcza
+ * (tekst sprzed narzędzi zwykle mówi to samo); krótki dopisek (np. samo pytanie) poprzedzamy wcześniejszym tekstem.
+ */
+export function zlozOdpowiedz(poWynikach: string, przedNarzedziami: string[]): string {
+  const wstep = [...przedNarzedziami].reverse().find((t) => t.trim());
+  if (!wstep || poWynikach.trim().length >= 100) return poWynikach;
+  return `${wstep.trim()}\n\n${poWynikach.trim()}`;
+}
