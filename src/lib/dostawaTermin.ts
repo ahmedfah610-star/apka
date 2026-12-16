@@ -1,6 +1,6 @@
 // Szacowany termin dostawy — liczony w dniach roboczych od teraz.
-// Zasada sklepu: zamówienie nadajemy tego samego albo następnego dnia roboczego. Klientowi pokazujemy
-// bezpiecznie 2–3 dni robocze od zamówienia (przewoźnik zwykle doręcza w 1 dzień — mamy zapas).
+// Zasada sklepu: zamówienie nadajemy tego samego albo następnego dnia roboczego, przewoźnik doręcza
+// zwykle w 1 dzień. Klientowi pokazujemy jeden dzień: 2 dni robocze od zamówienia.
 // (W weekend: nadanie w poniedziałek lub wtorek.)
 
 const DNI_TYG = ["niedz.", "pon.", "wt.", "śr.", "czw.", "pt.", "sob."];
@@ -26,17 +26,13 @@ const fmt = (d: Date) => `${d.getDate()} ${MIES[d.getMonth()]}`;
 const dzien = (d: Date) => DNI_TYG[d.getDay()];
 
 /**
- * Szacowany przedział dostawy. Najwcześniej: nadanie dziś (albo w najbliższy dzień roboczy, gdy dziś
- * weekend) + `transport` dni. Najpóźniej: nadanie następnego dnia roboczego + `transport` dni.
+ * Przewidywana dostawa — jeden dzień: nadanie dziś (albo w najbliższy dzień roboczy, gdy dziś weekend)
+ * + `transport` dni roboczych. Środa → piątek, sobota → środa.
  */
 export function szacowanaDostawa(teraz: Date = new Date(), transport = 2): { odISO: string; doISO: string; tekst: string; od: Date; do: Date } {
-  const nadanieOd = jestRoboczy(teraz) ? new Date(teraz) : dniRoboczePo(teraz, 1);
-  const nadanieDo = dniRoboczePo(nadanieOd, 1);
-  const od = dniRoboczePo(nadanieOd, transport);
-  const doD = dniRoboczePo(nadanieDo, transport);
-  const tenSamDzien = od.toDateString() === doD.toDateString();
-  const tekst = tenSamDzien ? `${dzien(od)}, ${fmt(od)}` : `${dzien(od)}–${dzien(doD)}, ${fmt(od)}–${fmt(doD)}`;
-  return { odISO: od.toISOString(), doISO: doD.toISOString(), tekst, od, do: doD };
+  const nadanie = jestRoboczy(teraz) ? new Date(teraz) : dniRoboczePo(teraz, 1);
+  const dzienDostawy = dniRoboczePo(nadanie, transport);
+  return { odISO: dzienDostawy.toISOString(), doISO: dzienDostawy.toISOString(), tekst: `${dzien(dzienDostawy)}, ${fmt(dzienDostawy)}`, od: dzienDostawy, do: dzienDostawy };
 }
 
 // ── Okazje prezentowe ──────────────────────────────────────────────────────
