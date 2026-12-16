@@ -1,6 +1,6 @@
 // Szacowany termin dostawy — liczony w dniach roboczych od teraz.
-// Zasada sklepu: zamówienie nadajemy tego samego albo następnego dnia roboczego,
-// a InPost doręcza zwykle w 1 dzień roboczy → dostawa w 1–2 dni robocze od zamówienia.
+// Zasada sklepu: zamówienie nadajemy tego samego albo następnego dnia roboczego. Klientowi pokazujemy
+// bezpiecznie 2–3 dni robocze od zamówienia (przewoźnik zwykle doręcza w 1 dzień — mamy zapas).
 // (W weekend: nadanie w poniedziałek lub wtorek.)
 
 const DNI_TYG = ["niedz.", "pon.", "wt.", "śr.", "czw.", "pt.", "sob."];
@@ -29,7 +29,7 @@ const dzien = (d: Date) => DNI_TYG[d.getDay()];
  * Szacowany przedział dostawy. Najwcześniej: nadanie dziś (albo w najbliższy dzień roboczy, gdy dziś
  * weekend) + `transport` dni. Najpóźniej: nadanie następnego dnia roboczego + `transport` dni.
  */
-export function szacowanaDostawa(teraz: Date = new Date(), transport = 1): { odISO: string; doISO: string; tekst: string; od: Date; do: Date } {
+export function szacowanaDostawa(teraz: Date = new Date(), transport = 2): { odISO: string; doISO: string; tekst: string; od: Date; do: Date } {
   const nadanieOd = jestRoboczy(teraz) ? new Date(teraz) : dniRoboczePo(teraz, 1);
   const nadanieDo = dniRoboczePo(nadanieOd, 1);
   const od = dniRoboczePo(nadanieOd, transport);
