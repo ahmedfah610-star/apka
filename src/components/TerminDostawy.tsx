@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { szacowanaDostawa } from "@/lib/dostawaTermin";
+import { szacowanaDostawa, zdazyNaOkazje } from "@/lib/dostawaTermin";
 import { useDostawa } from "@/lib/dostawaKlient";
 import { kwotaTekst, najtanszaDostawa } from "@/lib/dostawa";
 
@@ -9,9 +9,11 @@ import { kwotaTekst, najtanszaDostawa } from "@/lib/dostawa";
 // aby uniknąć rozjazdu SSR/CSR na przełomie dnia.
 export function TerminDostawy({ klasa, koszt }: { klasa?: string; koszt?: boolean }) {
   const [tekst, setTekst] = useState<string | null>(null);
+  const [okazja, setOkazja] = useState<string | null>(null);
   const ustawienia = useDostawa();
   useEffect(() => {
     setTekst(szacowanaDostawa().tekst);
+    setOkazja(zdazyNaOkazje());
   }, []);
   if (!tekst) return null;
   return (
@@ -21,6 +23,9 @@ export function TerminDostawy({ klasa, koszt }: { klasa?: string; koszt?: boolea
       </svg>
       <span>
         Przewidywana dostawa: <strong className="font-semibold text-ink">{tekst}</strong>
+        {okazja ? (
+          <span className="mt-0.5 block text-[12.5px] font-semibold text-[oklch(45%_0.13_150)]">🎁 Zamów dziś — zdąży {okazja}</span>
+        ) : null}
         {koszt ? (
           <span className="block text-[12.5px]">
             Dostawa od <strong className="font-semibold text-ink">{kwotaTekst(najtanszaDostawa(ustawienia))}</strong> · darmowa od {kwotaTekst(ustawienia.darmowaOd)}

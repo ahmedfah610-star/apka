@@ -24,7 +24,7 @@ import { DoKompletu } from "@/components/DoKompletu";
 import { kompletDoKoszyka } from "@/lib/doKompletu";
 
 const ZAUFANIE = [
-  { t: "Wysyłka w 1–2 dni robocze", o: "InPost, ORLEN, DPD, Pocztex, DHL" },
+  { t: "Wysyłka dziś lub następnego dnia", o: "InPost, ORLEN, DPD, Pocztex, DHL" },
   { t: "14 dni na zwrot", o: "Bez podawania przyczyny" },
   { t: "Bezpieczne płatności", o: "BLIK, karta, Przelewy24" },
 ];
