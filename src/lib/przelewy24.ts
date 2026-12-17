@@ -170,3 +170,27 @@ export function p24PodpisNotyfikacjiOk(n: P24Notyfikacja): boolean {
   const b = Buffer.from(String(n.sign ?? ""));
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+
+export type MetodaP24 = { id: number; nazwa: string; grupa: string; aktywna: boolean; mobilna: boolean };
+
+/** Metody płatności aktywne na koncie P24 dla danej kwoty (tylko odczyt — nie tworzy transakcji). */
+export async function metodyPlatnosci(kwotaGr = 5000): Promise<{ ok: boolean; metody?: MetodaP24[]; blad?: string; sandbox?: boolean }> {
+  const cfg = p24Config();
+  if (!cfg) return { ok: false, blad: "Brak konfiguracji Przelewy24." };
+  try {
+    const res = await fetch(`${baza(cfg)}/api/v1/payment/methods/pl?amount=${kwotaGr}&currency=PLN`, {
+      headers: { Authorization: auth(cfg) },
+      signal: AbortSignal.timeout(10000),
+      cache: "no-store",
+    });
+    if (!res.ok) return { ok: false, blad: `P24 ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`, sandbox: cfg.sandbox };
+    const j = (await res.json()) as { data?: { id: number; name: string; group?: string; status?: boolean; mobile?: boolean }[] };
+    return {
+      ok: true,
+      sandbox: cfg.sandbox,
+      metody: (j.data ?? []).map((m) => ({ id: m.id, nazwa: m.name, grupa: m.group ?? "", aktywna: m.status !== false, mobilna: !!m.mobile })),
+    };
+  } catch (e) {
+    return { ok: false, blad: e instanceof Error ? e.message : "błąd", sandbox: cfg.sandbox };
+  }
+}
