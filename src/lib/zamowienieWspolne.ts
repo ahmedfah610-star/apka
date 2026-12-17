@@ -1,3 +1,4 @@
+import { metodaPlatnosci, type IdPlatnosci } from "@/lib/metodyPlatnosci";
 // Wspólne zasady składania zamówienia — strona /zamowienie (koszyk) i okno „Kup teraz” przy produkcie.
 // Jedno miejsce na walidację po stronie przeglądarki i treść zapytania do /api/platnosc/checkout,
 // żeby oba sposoby zamawiania nie rozjechały się (serwer i tak sprawdza wszystko jeszcze raz).
@@ -69,9 +70,11 @@ export function bladZamowienia(z: Zamowienie): string | null {
 }
 
 /** Treść zapytania do /api/platnosc/checkout. */
-export function trescZamowienia(z: Zamowienie, nazwaPlatnosci = "Przelewy24") {
+export function trescZamowienia(z: Zamowienie, platnosc?: IdPlatnosci | null) {
   const { dane, metoda } = z;
+  const nazwaPlatnosci = metodaPlatnosci(platnosc)?.nazwa ?? "Przelewy24";
   return {
+    ...(platnosc ? { platnosc } : {}),
     pozycje: z.pozycje,
     dostawa: z.dostawa,
     metodaId: metoda.id,

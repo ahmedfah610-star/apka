@@ -1,6 +1,7 @@
 import { sbService, supabaseWlaczony } from "@/lib/supabase";
 import { stripe, stripeWlaczony, bazowyUrl } from "@/lib/platnosci";
 import { p24Wlaczony, p24Rejestruj } from "@/lib/przelewy24";
+import { metodaP24 } from "@/lib/metodyPlatnosci";
 import { wyslijMaileZamowienia } from "@/lib/mail";
 import { idZPozycji, odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { produktyPoIdSwieze } from "@/lib/produktyDb";
@@ -37,6 +38,7 @@ interface Body {
   pomiar?: unknown; // identyfikatory GA / kliknięcia reklamy do zgłoszenia zakupu z serwera — lib/ga4Serwer.ts
   zrodlo?: string; // „kup-teraz” = zamówienie z przycisku przy produkcie (z pominięciem koszyka)
   doradca?: unknown; // test A/B doradcy AI: grupa, czy z niego korzystał, id rozmowy
+  platnosc?: unknown; // metoda wybrana w sklepie (lib/metodyPlatnosci) — P24 otwiera ją od razu
 }
 
 /** Test A/B doradcy AI — tylko znane wartości (do panelu „Doradca AI”). */
@@ -209,6 +211,7 @@ export async function POST(req: Request) {
       description: `Zamowienie ${zamowienieId.slice(0, 8)} - bobas-shopping`,
       urlReturn: `${baza}/zamowienie/dziekujemy?zamowienie=${zamowienieId}`,
       urlStatus: `${baza}/api/platnosc/p24/webhook`,
+      method: metodaP24(b.platnosc),
     });
     if (!rej.ok || !rej.url) return Response.json({ ok: false, blad: rej.blad || "Błąd płatności" }, { status: 500 });
 

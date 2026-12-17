@@ -17,6 +17,8 @@ import { pozycjaPomiaru } from "@/components/DodajDoKoszyka";
 import { daneDoPomiaru, pomiarKoszyka, zapamietajZakup } from "@/lib/analityka";
 import { aktywujKodAutomatyczny, kodAutomatyczny, odrzucKodAutomatyczny } from "@/lib/kodAutomatyczny";
 import { bladZamowienia, trescZamowienia, PUSTE_DANE, type Zamowienie } from "@/lib/zamowienieWspolne";
+import { WyborPlatnosci } from "@/components/WyborPlatnosci";
+import type { IdPlatnosci } from "@/lib/metodyPlatnosci";
 import { grupaDoradcy } from "@/lib/asystent/grupa";
 import { fakturaZZapisu, uzupelnijPuste, wczytajDane, zapamietajPoZamowieniu } from "@/lib/zapamietaneDane";
 import { ZAMOWIENIA_WYLACZONE, KOMUNIKAT_PRZERWY } from "@/lib/sklep";
@@ -53,6 +55,7 @@ export function KupTeraz({ produkt, rozmiar, onZamknij }: { produkt: Produkt; ro
   const [blad, setBlad] = useState("");
   const [wysylka, setWysylka] = useState(false);
   const [platnosciOnline, setPlatnosciOnline] = useState(true);
+  const [platnosc, setPlatnosc] = useState<IdPlatnosci | null>(null);
 
   // Wybrana metoda: zapamiętana z poprzedniego zamówienia (jeśli wciąż aktywna), inaczej najtańsza.
   const metoda = metody.find((m) => m.id === metodaId) ?? metody[0];
@@ -180,7 +183,7 @@ export function KupTeraz({ produkt, rozmiar, onZamknij }: { produkt: Produkt; ro
       const res = await fetch("/api/platnosc/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...trescZamowienia(zamowienie), pomiar: daneDoPomiaru(), doradca: grupaDoradcy() }),
+        body: JSON.stringify({ ...trescZamowienia(zamowienie, platnosciOnline ? platnosc : null), pomiar: daneDoPomiaru(), doradca: grupaDoradcy() }),
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; blad?: string; url?: string; id?: string };
       if (!res.ok || d.ok === false) {
@@ -381,6 +384,12 @@ export function KupTeraz({ produkt, rozmiar, onZamknij }: { produkt: Produkt; ro
                   </button>
                 </p>
               ) : null}
+              {platnosciOnline ? (
+                <div className="mt-4">
+                  <h3 className="mb-2 text-[14px] font-bold">Płatność</h3>
+                  <WyborPlatnosci wybrana={platnosc} onWybor={setPlatnosc} kompakt />
+                </div>
+              ) : null}
             </section>
           </div>
         </div>
@@ -416,7 +425,7 @@ export function KupTeraz({ produkt, rozmiar, onZamknij }: { produkt: Produkt; ro
             {wysylka ? "Przetwarzanie…" : platnosciOnline ? `Zamawiam i płacę ${zl(razem)}` : `Zamawiam · ${zl(razem)}`}
           </button>
           <p className="mt-2 text-center text-[12px] text-ink-2">
-            {platnosciOnline ? "🔒 BLIK, szybki przelew lub karta — bezpieczna płatność Przelewy24" : "Płatności online chwilowo niedostępne — skontaktujemy się w sprawie zapłaty."}
+            {platnosciOnline ? "🔒 Bezpieczna płatność Przelewy24 — od razu do wybranej metody" : "Płatności online chwilowo niedostępne — skontaktujemy się w sprawie zapłaty."}
           </p>
         </div>
       </div>

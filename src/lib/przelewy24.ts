@@ -66,6 +66,7 @@ export async function p24Rejestruj(p: {
   description: string;
   urlReturn: string;
   urlStatus: string;
+  method?: number; // metoda wybrana w sklepie (np. 252 Apple Pay) — P24 otwiera ją od razu
 }): Promise<{ ok: boolean; url?: string; blad?: string }> {
   const cfg = p24Config();
   if (!cfg) return { ok: false, blad: "Brak konfiguracji Przelewy24" };
@@ -91,6 +92,7 @@ export async function p24Rejestruj(p: {
     urlReturn: p.urlReturn,
     urlStatus: p.urlStatus,
     sign,
+    ...(p.method ? { method: p.method } : {}),
   };
 
   try {
@@ -102,7 +104,9 @@ export async function p24Rejestruj(p: {
     const json = (await res.json().catch(() => ({}))) as { data?: { token?: string }; error?: unknown; code?: unknown };
     if (!res.ok || !json?.data?.token) {
       const blad = typeof json?.error === "string" ? json.error : JSON.stringify(json?.error ?? json?.code ?? `HTTP ${res.status}`);
-      console.error(`[p24] rejestracja nieudana: ${blad}`);
+      console.error(`[p24] rejestracja nieudana${p.method ? ` (metoda ${p.method})` : ""}: ${blad}`);
+      // Wybrana metoda odrzucona (np. chwilowo niedostępna) → zwykła strona P24 z wyborem metody.
+      if (p.method) return p24Rejestruj({ ...p, method: undefined });
       return { ok: false, blad: `Przelewy24: ${blad}` };
     }
     return { ok: true, url: `${baza(cfg)}/trnRequest/${json.data.token}` };

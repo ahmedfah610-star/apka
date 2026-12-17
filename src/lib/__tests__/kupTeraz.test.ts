@@ -239,3 +239,16 @@ describe("formularz zamówienia z koszyka", () => {
     expect(metodyOdNajtanszej(lista, 35, 150).map((x: { id: string }) => x.id)).toEqual(["pocztex-punkt", "dpd-pickup", "kurier"]);
   });
 });
+
+describe("wybrana metoda płatności w treści zamówienia", () => {
+  it("Apple Pay trafia do zamówienia (pole platnosc + nazwa w opisie metody)", () => {
+    const t = trescZamowienia(zam(), "apple");
+    expect(t.platnosc).toBe("apple");
+    expect(t.metoda).toMatch(/· Apple Pay$/);
+  });
+  it("bez wyboru — jak dotąd „Przelewy24”, bez pola platnosc", () => {
+    const t = trescZamowienia(zam());
+    expect("platnosc" in t).toBe(false);
+    expect(t.metoda).toMatch(/· Przelewy24$/);
+  });
+});

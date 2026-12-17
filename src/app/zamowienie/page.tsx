@@ -27,13 +27,14 @@ import { pozycjaPomiaru } from "@/components/DodajDoKoszyka";
 import { FormularzFaktury, PUSTA_FAKTURA, type StanFaktury } from "@/components/FormularzFaktury";
 import type { DaneFaktury } from "@/lib/faktura";
 import { bladZamowienia, trescZamowienia, PUSTE_DANE } from "@/lib/zamowienieWspolne";
+import { WyborPlatnosci } from "@/components/WyborPlatnosci";
+import type { IdPlatnosci } from "@/lib/metodyPlatnosci";
 import { grupaDoradcy } from "@/lib/asystent/grupa";
 import { fakturaZZapisu, uzupelnijPuste, wczytajDane, zapamietajPoZamowieniu } from "@/lib/zapamietaneDane";
 import { kodAutomatyczny, odrzucKodAutomatyczny } from "@/lib/kodAutomatyczny";
 
-// Płatności obsługuje w całości Przelewy24 — to na jego bezpiecznej stronie
-// klient wybiera BLIK / przelew / kartę. Nie dublujemy tu tego wyboru.
-const PLATNOSCI = [{ id: "przelewy24", nazwa: "Przelewy24", opis: "BLIK, szybki przelew, karta" }];
+// Płatności obsługuje Przelewy24. Klient wybiera metodę tutaj (Apple Pay / Google Pay / BLIK / przelew / karta),
+// a P24 otwiera od razu wybraną — bez listy wszystkich banków (lib/metodyPlatnosci).
 
 export default function StronaZamowienia() {
   const router = useRouter();
@@ -148,7 +149,7 @@ export default function StronaZamowienia() {
   const metodyDostawy = metodyOdNajtanszej(ustawieniaDostawy.metody, suma, ustawieniaDostawy.darmowaOd);
   const metoda = metodyDostawy.find((m) => m.id === metodaId) ?? metodyDostawy[0];
   const punkt = metoda ? punkty[metoda.id] ?? null : null;
-  const platnosc = PLATNOSCI[0];
+  const [platnosc, setPlatnosc] = useState<IdPlatnosci | null>(null);
   const dostawa = kosztDostawy(metoda, suma, ustawieniaDostawy.darmowaOd);
   const rabat = kodPrzyjety ? Math.min(kodPrzyjety.rabat, suma) : 0;
   const razem = Math.max(0, suma - rabat) + dostawa;
@@ -293,7 +294,7 @@ export default function StronaZamowienia() {
       const res = await fetch("/api/platnosc/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...trescZamowienia(zamowienie, platnosc.nazwa), pomiar: daneDoPomiaru(), doradca: grupaDoradcy() }),
+        body: JSON.stringify({ ...trescZamowienia(zamowienie, platnosciOnline ? platnosc : null), pomiar: daneDoPomiaru(), doradca: grupaDoradcy() }),
       });
       const dane2 = (await res.json().catch(() => ({}))) as { ok?: boolean; blad?: string; url?: string; id?: string };
       if (!res.ok || dane2.ok === false) {
@@ -438,20 +439,12 @@ export default function StronaZamowienia() {
               <span className={numer}>3</span> Płatność
             </h2>
             {platnosciOnline ? (
-              <div className="flex items-start gap-4 rounded-lg border border-linia-2 bg-szary/20 px-4 py-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ink text-tlo">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-                    <rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" />
-                  </svg>
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[14.5px] font-semibold">Przelewy24 — bezpieczna płatność online</span>
-                  <span className="mt-0.5 block text-[13px] leading-relaxed text-ink-2">
-                    Po kliknięciu „Zamawiam i płacę" przejdziesz na bezpieczną stronę Przelewy24,
-                    gdzie wybierzesz sposób zapłaty: <strong>BLIK</strong>, szybki przelew z banku lub kartę.
-                  </span>
-                </span>
-              </div>
+              <>
+                <WyborPlatnosci wybrana={platnosc} onWybor={setPlatnosc} />
+                <p className="mt-3 text-[12.5px] leading-relaxed text-ink-2">
+                  Po kliknięciu „Zamawiam i płacę” przejdziesz na bezpieczną stronę Przelewy24, od razu do wybranej metody.
+                </p>
+              </>
             ) : (
               <div className="rounded-lg border border-linia-2 bg-szary/20 px-4 py-4 text-[13px] leading-relaxed text-ink-2">
                 Płatności online są chwilowo niedostępne — złóż zamówienie, a skontaktujemy się z Tobą w sprawie zapłaty.
@@ -592,7 +585,7 @@ export default function StronaZamowienia() {
               <rect x="5" y="11" width="14" height="10" rx="1" />
               <path d="M8 11V8a4 4 0 0 1 8 0v3" />
             </svg>
-            {platnosciOnline ? "Bezpieczna płatność — BLIK, Przelewy24, karta" : "Bezpieczne zamówienie"}
+            {platnosciOnline ? "Bezpieczna płatność Przelewy24 — Apple Pay, Google Pay, BLIK, karta" : "Bezpieczne zamówienie"}
           </p>
           {!platnosciOnline ? (
             <p className="mt-2 text-center text-[11px] leading-relaxed text-ink-2">
