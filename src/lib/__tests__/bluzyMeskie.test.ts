@@ -45,3 +45,21 @@ describe("bluzy męskie — kolekcje SEO", () => {
     }
   });
 });
+
+describe("koszule męskie — kolekcja SEO", () => {
+  const kat = [
+    p("ko1", "Elegancka koszula męska czarna długi rękaw klasyczny krój"),
+    p("ko2", "Elegancka koszula męska biała długi rękaw klasyczny krój"),
+    p("t1", "Koszulka męska t-shirt bawełniana"),
+    p("dz", "Koszula dla chłopca elegancka", "chlopcy"),
+  ];
+  it("same koszule męskie, bez koszulek i bez dziecięcych", () => {
+    expect(produktyKolekcji(kat, znajdzKolekcje("koszule-meskie")!).map((x) => x.id).sort()).toEqual(["ko1", "ko2"]);
+  });
+  it("okruszki koszuli → Koszule męskie", () => {
+    expect(kolekcjaMeska(kat[0])?.slug).toBe("koszule-meskie");
+  });
+  it("opis w Google mieści się w 160 znakach", () => {
+    expect(znajdzKolekcje("koszule-meskie")!.opis.replace("{odCeny}", "69,99 zł").length).toBeLessThanOrEqual(160);
+  });
+});

@@ -75,7 +75,9 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 function tytulSeo(p: Produkt): string {
   const kolor = (p.kolor ?? "").trim();
   const bezNawiasu = kolor.replace(/\s*\(.*\)\s*/, "").toLowerCase();
-  const pokaz = kolor && !/^(inny|wielokolorowy)$/i.test(kolor) && !p.nazwa.toLowerCase().includes(bezNawiasu);
+  // Kolor już w nazwie (też w innej formie: „czarna” przy kolorze „czarny”, „biała” przy „biały”) — nie powtarzamy.
+  const rdzen = bezNawiasu.length > 4 ? bezNawiasu.slice(0, -1) : bezNawiasu;
+  const pokaz = kolor && !/^(inny|wielokolorowy)$/i.test(kolor) && !p.nazwa.toLowerCase().includes(rdzen);
   return `${p.nazwa}${pokaz ? ` – ${kolor}` : ""} — ${KATEGORIE_LABEL[p.kategoria]}`;
 }
 

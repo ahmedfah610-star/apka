@@ -19,7 +19,7 @@ import { EdycjaProduktu } from "@/components/TrybAdmina";
 import { ZDARZENIE_WARIANTU } from "@/components/OpisWariantu";
 import { DoKompletu } from "@/components/DoKompletu";
 import { useKoszyk } from "@/components/KoszykContext";
-import { czescStroju, propozycjeDoKompletu } from "@/lib/doKompletu";
+import { propozycjeDoKompletu, szukanaDla } from "@/lib/doKompletu";
 
 const CECHY: Record<string, string[]> = {
   dziewczynki: ["Miękka, przyjazna skórze tkanina", "Wygodny krój na co dzień", "Łatwe pranie w 30°C"],
@@ -155,7 +155,7 @@ export function PanelZakupu({ warianty, startId, doKompletu = [] }: { warianty: 
         {/* key = świeży stan wyboru rozmiaru przy zmianie koloru */}
         <DodajDoKoszyka key={`koszyk-${p.id}`} produkt={p} onZmianaRozmiaru={setWybranyRozmiar} onDodano={(r) => setDodany({ rozmiar: r })} />
         {dodany && kompletDlaRozmiaru.length ? (
-          <DoKompletu propozycje={kompletDlaRozmiaru} szukana={czescStroju(p) === "gora" ? "dol" : "gora"} rozmiar={dodany.rozmiar} className="-mt-4 mb-6" />
+          <DoKompletu propozycje={kompletDlaRozmiaru} szukana={szukanaDla(p) ?? "dol"} rozmiar={dodany.rozmiar} className="-mt-4 mb-6" />
         ) : null}
         <ZapytajDoradce nazwa={p.nazwa} />
 

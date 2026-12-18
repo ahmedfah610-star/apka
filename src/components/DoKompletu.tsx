@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useKoszyk } from "@/components/KoszykContext";
 import { pozycjaPomiaru } from "@/components/DodajDoKoszyka";
-import type { PropozycjaKompletu, CzescStroju } from "@/lib/doKompletu";
+import type { PropozycjaKompletu, Szukana } from "@/lib/doKompletu";
 import { formatCena } from "@/lib/filtrowanie";
 import { zdjecie } from "@/lib/zdjecia";
 import { urlProduktu } from "@/lib/adresProduktu";
@@ -18,7 +18,7 @@ export function DoKompletu({
   className = "",
 }: {
   propozycje: PropozycjaKompletu[];
-  szukana: CzescStroju;
+  szukana: Szukana;
   rozmiar?: string;
   className?: string;
 }) {
@@ -28,7 +28,7 @@ export function DoKompletu({
 
   return (
     <section className={`rounded-2xl border border-linia bg-white p-4 sm:p-5 ${className}`}>
-      <h2 className="text-[15px] font-bold">{szukana === "dol" ? "Dobierz spodnie do kompletu" : "Dobierz górę do kompletu"}</h2>
+      <h2 className="text-[15px] font-bold">{szukana === "dol" ? "Dobierz spodnie do kompletu" : szukana === "sweter" ? "Dobierz sweter do koszuli" : "Dobierz górę do kompletu"}</h2>
       {rozmiar ? <p className="mb-3 mt-0.5 text-[13px] text-ink-2">W rozmiarze pasującym do {rozmiar}.</p> : <div className="mb-3" />}
       <div className="grid grid-cols-3 gap-3">
         {propozycje.map(({ produkt: p, rozmiar: r }) => {

@@ -6,10 +6,29 @@ import { kluczWariantu } from "@/lib/warianty";
 // i jest na stanie; najpierw różne modele (żeby nie były to 3 kolory tych samych spodni).
 
 export type CzescStroju = "gora" | "dol";
+/** Czego szukamy do produktu: spodni (do góry), góry (do spodni) albo swetra (do eleganckiej koszuli). */
+export type Szukana = CzescStroju | "sweter";
 export type PropozycjaKompletu = { produkt: Produkt; rozmiar?: string };
 
 const DOL = /\b(spodnie|spodenki|joggery|szorty|legginsy|bojówki)\b/i;
 const GORA = /\b(sweter|sweterek|golf|bluza|bluzka|koszula|koszulka|t-?shirt|kamizelka|kurtka|polo|longsleeve)\b/i;
+// Koszula (nie koszulka): do eleganckiej koszuli pasuje sweter, nie spodnie dresowe.
+const KOSZULA = /\bkoszul[aei]\b/i;
+const SWETER = /\b(sweter|sweterek|golf)\b/i;
+
+/** Czego szukać do produktu (null = produkt bez propozycji). */
+export function szukanaDla(p: Pick<Produkt, "nazwa" | "kategoria">): Szukana | null {
+  if (!maKomplet(p)) return null;
+  if (KOSZULA.test(p.nazwa)) return "sweter";
+  return czescStroju(p) === "gora" ? "dol" : "gora";
+}
+
+function pasujeDo(x: Pick<Produkt, "nazwa">, szukana: Szukana): boolean {
+  if (szukana === "sweter") return SWETER.test(x.nazwa) && !KOSZULA.test(x.nazwa);
+  // Do spodni dresowych proponujemy swetry i bluzy — nie eleganckie koszule.
+  if (szukana === "gora") return czescStroju(x) === "gora" && !KOSZULA.test(x.nazwa);
+  return czescStroju(x) === szukana;
+}
 
 export function czescStroju(p: Pick<Produkt, "nazwa">): CzescStroju | null {
   if (DOL.test(p.nazwa)) return "dol";
@@ -45,10 +64,10 @@ const naStanie = (p: Produkt, r: string) => (p.stanRozmiary ? (p.stanRozmiary[r]
 
 /** Kandydaci do kompletu dla produktu (na serwerze; do przeglądarki trafia tylko ta krótka lista). */
 export function kandydaciDoKompletu(p: Produkt, katalog: Produkt[], ile = 24): Produkt[] {
-  if (!maKomplet(p)) return [];
-  const szukana: CzescStroju = czescStroju(p) === "gora" ? "dol" : "gora";
+  const szukana = szukanaDla(p);
+  if (!szukana) return [];
   return katalog
-    .filter((x) => x.id !== p.id && !x.ukryty && x.kategoria === p.kategoria && x.cena > 0 && (x.stan ?? 1) > 0 && czescStroju(x) === szukana)
+    .filter((x) => x.id !== p.id && !x.ukryty && x.kategoria === p.kategoria && x.cena > 0 && (x.stan ?? 1) > 0 && pasujeDo(x, szukana))
     .sort((a, b) => (b.stan ?? 0) - (a.stan ?? 0))
     .slice(0, ile)
     .map((x) => ({
@@ -124,13 +143,21 @@ export function kompletDoKoszyka(
   katalog: Produkt[],
   koszyk: { poz: { id: string; rozmiar?: string }; produkt: Produkt }[],
   ile = 3,
-): { szukana: CzescStroju; rozmiar?: string; propozycje: PropozycjaKompletu[] } | null {
+): { szukana: Szukana; rozmiar?: string; propozycje: PropozycjaKompletu[] } | null {
   const meskie = koszyk.filter((k) => maKomplet(k.produkt));
   if (!meskie.length) return null;
-  const czesci = new Set(meskie.map((k) => czescStroju(k.produkt)));
-  if (czesci.size > 1) return null;
-  const baza = meskie[0];
-  const szukana: CzescStroju = czescStroju(baza.produkt) === "gora" ? "dol" : "gora";
+  const koszule = meskie.filter((k) => KOSZULA.test(k.produkt.nazwa));
+  const reszta = meskie.filter((k) => !KOSZULA.test(k.produkt.nazwa));
+  // Same koszule → sweter do koszuli (chyba że sweter już jest). Inaczej jak dotąd: góra ↔ spodnie.
+  if (!reszta.length) {
+    if (koszyk.some((k) => SWETER.test(k.produkt.nazwa))) return null;
+  } else {
+    const czesci = new Set(reszta.map((k) => czescStroju(k.produkt)));
+    if (czesci.size > 1) return null;
+  }
+  const baza = reszta[0] ?? koszule[0];
+  const szukana = szukanaDla(baza.produkt);
+  if (!szukana) return null;
   const kandydaci = kandydaciDoKompletu(baza.produkt, katalog);
   const propozycje = propozycjeDoKompletu(kandydaci, baza.poz.rozmiar, new Set(koszyk.map((k) => k.produkt.id)), ile);
   return propozycje.length ? { szukana, rozmiar: baza.poz.rozmiar, propozycje } : null;

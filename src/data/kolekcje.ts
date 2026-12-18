@@ -518,6 +518,7 @@ export const KOLEKCJE: Kolekcja[] = [
       "Sweter męski na co dzień i do pracy — w tej kolekcji znajdziesz swetry rozpinane na zamek, modele z półgolfem na zamek lub guziki, klasyczne z dekoltem V i z okrągłym dekoltem. Są cienkie, lekkie swetry pod marynarkę oraz ciepłe, podszyte polarem lub futerkiem na zimę. Większość modeli ma szeroką rozmiarówkę — od M do 3XL, a wybrane także większe. Przy każdym rozmiarze podajemy wymiary w centymetrach, więc łatwo dobrać sweter bez przymierzania.",
     kategoria: "dorosli",
     klucze: ["sweter"],
+    podkolekcje: ["cienkie-swetry-meskie", "koszule-meskie"],
     faq: [
       {
         q: "Jaki sweter męski wybrać na zimę?",
@@ -546,6 +547,34 @@ export const KOLEKCJE: Kolekcja[] = [
       },
       FAQ_ROZMIAR_MESKI,
       FAQ_DUZE_ROZMIARY,
+    ],
+  },
+  {
+    slug: "koszule-meskie",
+    h1: "Koszule męskie",
+    tytul: "Koszule męskie eleganckie — białe i czarne, S–3XL",
+    opis: "Eleganckie koszule męskie z długim rękawem — biała i czarna, klasyczny krój, 65% bawełny. Rozmiary S–3XL od {odCeny}. Wysyłka w 1–2 dni, 14 dni na zwrot.",
+    krotko: "Eleganckie koszule z długim rękawem i klasycznym kołnierzykiem — biała i czarna, rozmiary S–3XL, od {odCeny}.",
+    wstep:
+      "Elegancka koszula męska to podstawa szafy — pod garnitur i marynarkę, do pracy, na wesele, Wigilię czy rozmowę o pracę. W tej kolekcji są klasyczne koszule z długim rękawem: biała i czarna, z eleganckim kołnierzykiem, mankietami zapinanymi na guziki i kieszonką na piersi. Krój jest klasyczny, czyli wygodny i nieobcisły. Materiał to mieszanka 65% bawełny i 35% poliestru — przyjemna jak bawełna, a przy tym zwykle mniej się gniecie i łatwiej ją wyprasować. Rozmiary od S do 3XL. Do koszuli dobierzesz też cienki sweter lub golf — razem wyglądają elegancko, a przy tym ciepło na zimę.",
+    kategoria: "dorosli",
+    klucze: ["koszula", "koszule"],
+    dopasuj: (p) => ma(p, "koszula", "koszule") && !ma(p, "koszulka", "koszulki"),
+    podkolekcje: ["cienkie-swetry-meskie", "swetry-meskie"],
+    faq: [
+      {
+        q: "Jaki rozmiar koszuli wybrać?",
+        a: "Koszule mają rozmiary literowe od S do 3XL i klasyczny, swobodny krój. Najpewniej porównać szerokość w klatce i długość rękawa z koszulą, która dobrze leży — wymiary podajemy na karcie produktu. Jeśli jesteś między rozmiarami, przy klasycznym kroju zwykle lepiej wziąć większy.",
+      },
+      {
+        q: "Z czego są koszule?",
+        a: "Z mieszanki 65% bawełny i 35% poliestru. Bawełna daje przyjemny dotyk, a dodatek poliestru sprawia, że koszula zwykle mniej się gniecie i szybciej schnie po praniu.",
+      },
+      {
+        q: "Biała czy czarna koszula?",
+        a: "Biała to klasyka pod garnitur i krawat — na wesele, do pracy i na uroczystości. Czarna wygląda elegancko i nowocześnie, świetnie pasuje do szarej lub czarnej marynarki i na wieczorne wyjścia. Obie dobrze łączą się ze swetrem w serek albo golfem.",
+      },
+      FAQ_DOSTAWA,
     ],
   },
   {
@@ -671,10 +700,10 @@ export const KOLEKCJE: Kolekcja[] = [
   },
 ];
 
-/** Główna kolekcja męska produktu (bluzy / swetry / spodnie) — do okruszków na karcie produktu. */
+/** Główna kolekcja męska produktu (koszule / bluzy / swetry / spodnie) — do okruszków na karcie produktu. */
 export function kolekcjaMeska(p: Produkt): Kolekcja | undefined {
   if (p.kategoria !== "dorosli") return undefined;
-  for (const slug of ["bluzy-meskie", "swetry-meskie", "spodnie-dresowe-meskie"]) {
+  for (const slug of ["koszule-meskie", "bluzy-meskie", "swetry-meskie", "spodnie-dresowe-meskie"]) {
     const k = znajdzKolekcje(slug);
     if (k && produktyKolekcji([p], k).length) return k;
   }

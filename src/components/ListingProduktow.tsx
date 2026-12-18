@@ -56,7 +56,7 @@ const OPISY_KATEGORII: Record<string, string> = {
   niemowleta:
     "Ubranka dla niemowląt i noworodków: body, pajacyki, śpiochy, komplety i czapeczki. Delikatna bawełna, zatrzaski ułatwiające przewijanie i płaskie szwy przyjazne skórze malucha.",
   dorosli:
-    "Odzież męska: swetry rozpinane i z półgolfem, bluzy z kapturem oraz spodnie dresowe — cienkie i ocieplane. Rozmiary od M do 7XL, przy każdym wymiary w centymetrach.",
+    "Odzież męska: swetry rozpinane i z półgolfem, eleganckie koszule, bluzy z kapturem oraz spodnie dresowe — cienkie i ocieplane. Rozmiary od S do 7XL, przy każdym wymiary w centymetrach.",
 };
 
 // Nagłówki stron kategorii pod to, czego ludzie szukają (zamiast samego „Niemowlęta").

@@ -21,9 +21,9 @@ const META_KATEGORII: Record<string, { title: string; description: string }> = {
       "Body, pajacyki i komplety dla niemowląt z miękkiej bawełny — łatwe przewijanie, wymiary w cm. Wysyłka w 1–2 dni, 14 dni na zwrot. Skompletuj wyprawkę!",
   },
   dorosli: {
-    title: "Odzież męska — swetry, bluzy i spodnie dresowe do 7XL",
+    title: "Odzież męska — swetry, koszule, bluzy i dresy do 7XL",
     description:
-      "Męskie swetry, bluzy i dresy od M do 7XL — ciepłe na zimę, z wymiarami w cm przy każdym rozmiarze. Wysyłka w 1–2 dni, 14 dni na zwrot. Zamów swój rozmiar!",
+      "Męskie swetry, eleganckie koszule, bluzy i dresy od S do 7XL — z wymiarami w cm przy każdym rozmiarze. Wysyłka w 1–2 dni, 14 dni na zwrot. Zamów swój rozmiar!",
   },
 };
 

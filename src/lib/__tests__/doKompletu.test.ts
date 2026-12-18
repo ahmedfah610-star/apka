@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Produkt } from "@/data/produkty";
-import { czescStroju, kandydaciDoKompletu, kompletDoKoszyka, propozycjeDoKompletu, zgodnoscRozmiaru } from "@/lib/doKompletu";
+import { czescStroju, kandydaciDoKompletu, kompletDoKoszyka, propozycjeDoKompletu, szukanaDla, zgodnoscRozmiaru } from "@/lib/doKompletu";
 
 const prod = (id: string, nazwa: string, rozmiary: string[], stanRozmiary?: Record<string, number>, extra: Partial<Produkt> = {}): Produkt => ({
   id,
@@ -75,5 +75,22 @@ describe("do kompletu", () => {
         { poz: { id: "d2", rozmiar: "XL" }, produkt: bojowki },
       ]),
     ).toBeNull();
+  });
+});
+
+describe("do kompletu: elegancka koszula", () => {
+  const koszula = prod("ko", "Elegancka koszula męska biała długi rękaw", ["M", "L", "XL"]);
+  const golf = prod("g1", "Golf męski cienki miękki sweter", ["M", "L", "XL"]);
+  const kat2 = [...katalog, koszula, golf];
+  it("do koszuli proponuje swetry (nie spodnie dresowe)", () => {
+    expect(szukanaDla(koszula)).toBe("sweter");
+    expect(kandydaciDoKompletu(koszula, kat2).map((x) => x.id).sort()).toEqual(["g1", "s1"]);
+  });
+  it("do spodni nie proponuje eleganckiej koszuli", () => {
+    expect(kandydaciDoKompletu(cienkie, kat2).map((x) => x.id)).not.toContain("ko");
+  });
+  it("koszyk: sama koszula → swetry; koszula + sweter → spodnie (jak przy swetrze)", () => {
+    expect(kompletDoKoszyka(kat2, [{ poz: { id: "ko", rozmiar: "L" }, produkt: koszula }])?.szukana).toBe("sweter");
+    expect(kompletDoKoszyka(kat2, [{ poz: { id: "ko", rozmiar: "L" }, produkt: koszula }, { poz: { id: "s1", rozmiar: "L" }, produkt: sweter }])?.szukana).toBe("dol");
   });
 });
