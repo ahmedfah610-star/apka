@@ -32,7 +32,7 @@ export function OstatnioOgladane({ aktualnyId }: { aktualnyId: string }) {
   useEffect(() => {
     pobierzKatalog().then((k) => {
       if (k) {
-        setKatalog(k);
+        setKatalog(k.filter((p) => p.stan !== 0)); // bez całkiem wyprzedanych
       }
     });
   }, []);

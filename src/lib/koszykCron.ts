@@ -1,6 +1,6 @@
 import { urlProduktu } from "@/lib/adresProduktu";
 import { sbService } from "@/lib/supabase";
-import { katalogWidoczny } from "@/lib/produktyDb";
+import { katalogNaSprzedaz } from "@/lib/produktyDb";
 import { wyslijMailPorzuconyKoszyk, mailWlaczony, type ProduktMail } from "@/lib/mail";
 import { BAZA } from "@/lib/mailSzablon";
 import { escLike } from "@/lib/escLike";
@@ -41,7 +41,7 @@ export async function przypomnijKoszyki(): Promise<{ ok: boolean; powod?: string
   });
   if (kandydaci.length === 0) return { ok: true, wyslano: 0 };
 
-  const katalog = await katalogWidoczny();
+  const katalog = await katalogNaSprzedaz();
   const mapa = new Map(katalog.map((p) => [p.id, p]));
 
   let wyslano = 0;

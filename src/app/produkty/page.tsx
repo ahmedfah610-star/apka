@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import ListingProduktow from "@/components/ListingProduktow";
-import { katalogWidoczny } from "@/lib/produktyDb";
+import { katalogNaSprzedaz } from "@/lib/produktyDb";
 import type { Produkt } from "@/data/produkty";
 
 // Unikalne metadane dla stron kategorii (ważne dla SEO — to główne strony docelowe).
@@ -77,7 +77,7 @@ function lekkiKatalog(katalog: Produkt[]): Produkt[] {
 export default async function Page() {
   let poczatkowe: Produkt[] | undefined;
   try {
-    poczatkowe = lekkiKatalog(await katalogWidoczny());
+    poczatkowe = lekkiKatalog(await katalogNaSprzedaz());
   } catch {
     /* brak bazy — lista dociągnie się w przeglądarce jak dawniej */
   }

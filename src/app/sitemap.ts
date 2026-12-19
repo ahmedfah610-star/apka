@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { BAZA_URL } from "@/lib/seo";
-import { katalogWidoczny, datyDodania } from "@/lib/produktyDb";
+import { katalogNaSprzedaz, datyDodania } from "@/lib/produktyDb";
 import { ARTYKULY } from "@/data/blog";
 import { KOLEKCJE, produktyKolekcji } from "@/data/kolekcje";
 import { urlProduktu } from "@/lib/adresProduktu";
@@ -22,7 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let katalog: Produkt[] = [];
   let daty: Record<string, string> = {};
   try {
-    [katalog, daty] = await Promise.all([katalogWidoczny(), datyDodania()]);
+    [katalog, daty] = await Promise.all([katalogNaSprzedaz(), datyDodania()]);
   } catch {
     /* brak bazy — sam szkielet stron */
   }

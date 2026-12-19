@@ -25,7 +25,7 @@ const KATALOG = [
   prod("p-brak", "Czapka", { stanRozmiary: { "68": 0 } }),
   prod("p-hit-zielony", "Komplet niemowlęcy"),
 ];
-vi.mock("@/lib/produktyDb", () => ({ katalogWidoczny: async () => KATALOG }));
+vi.mock("@/lib/produktyDb", () => ({ katalogWidoczny: async () => KATALOG, katalogNaSprzedaz: async () => KATALOG }));
 
 // Łańcuchowy mock zapytań Supabase: wynik zależy od tabeli.
 function zapytanie(tabela: string) {

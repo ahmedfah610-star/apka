@@ -1,6 +1,6 @@
 import { urlProduktu } from "@/lib/adresProduktu";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { katalogWidoczny } from "@/lib/produktyDb";
+import { katalogNaSprzedaz } from "@/lib/produktyDb";
 import { sprzedazOstatnio } from "@/lib/hitTygodnia";
 import { wyslijMailKodPowitalny, mailWlaczony, type ProduktMail } from "@/lib/mail";
 import { BAZA } from "@/lib/mailSzablon";
@@ -8,7 +8,7 @@ import { linkWylaczeniaZgody } from "@/lib/zgodaToken";
 import { KOD_POWITALNY, kontaKlientow, doWysylki, polecaneProdukty, oznaczWyslany, type KontoKlienta } from "@/lib/kodPowitalny";
 
 async function produktyDoMaila(): Promise<ProduktMail[]> {
-  const [katalog, sprzedaz] = await Promise.all([katalogWidoczny(), sprzedazOstatnio()]);
+  const [katalog, sprzedaz] = await Promise.all([katalogNaSprzedaz(), sprzedazOstatnio()]);
   return polecaneProdukty(katalog, sprzedaz).map((p) => ({ nazwa: p.nazwa, cena: p.cena, zdjecie: p.zdjecie ?? null, url: `${BAZA}${urlProduktu(p)}` }));
 }
 

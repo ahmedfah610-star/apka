@@ -1,7 +1,7 @@
 import { etykietyReklamowe, tytulGoogle, zdjeciaDoReklamy } from "@/lib/feedEtykiety";
 import { KOLORY_ZWERYFIKOWANE, TYTUL_BEZ_ZMIAN } from "@/data/koloryZweryfikowane";
 import { urlProduktu } from "@/lib/adresProduktu";
-import { katalogWidoczny, opisyRozmiarowTekst } from "@/lib/produktyDb";
+import { katalogNaSprzedaz, opisyRozmiarowTekst } from "@/lib/produktyDb";
 import { czyCieply } from "@/lib/sezon";
 import { opisProduktu, KATEGORIE_LABEL, type Produkt } from "@/data/produkty";
 import { BAZA_URL, NAZWA_SKLEPU, OPIS_SKLEPU } from "@/lib/seo";
@@ -96,7 +96,7 @@ ${p.kolor ? `    <g:color>${cdata(p.kolor.slice(0, 100))}</g:color>\n` : ""}${wy
 }
 
 export async function GET() {
-  const [katalog, opisyRozm, dostawa] = await Promise.all([katalogWidoczny(), opisyRozmiarowTekst(), pobierzDostawe()]);
+  const [katalog, opisyRozm, dostawa] = await Promise.all([katalogNaSprzedaz(), opisyRozmiarowTekst(), pobierzDostawe()]);
   const pozycje: string[] = [];
 
   for (const p of katalog) {

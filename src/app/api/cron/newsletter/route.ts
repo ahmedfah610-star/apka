@@ -1,6 +1,6 @@
 import { urlProduktu } from "@/lib/adresProduktu";
 import { sbService } from "@/lib/supabase";
-import { katalogWidoczny } from "@/lib/produktyDb";
+import { katalogNaSprzedaz } from "@/lib/produktyDb";
 import { ARTYKULY } from "@/data/blog";
 import { wyslijNewsletterTygodniowy, mailWlaczony, type ProduktMail } from "@/lib/mail";
 import { BAZA } from "@/lib/mailSzablon";
@@ -37,7 +37,7 @@ export async function GET(req: Request) {
   const od = new Date(teraz.getTime() - DNI_NOWOSCI * 86400000).toISOString();
   const { data: swieze } = await sb.from("produkty").select("id, created_at").eq("ukryty", false).gte("created_at", od);
   const dodane = new Map((swieze ?? []).map((r: { id: string; created_at: string }) => [r.id, r.created_at]));
-  const nowosci = wybierzNowosci(await katalogWidoczny(), dodane);
+  const nowosci = wybierzNowosci(await katalogNaSprzedaz(), dodane);
   if (nowosci.length === 0) return zapisz({ wyslano: 0, subskrybenci: adresy.length, produkty: [], powod: "brak_nowosci" });
 
   const produkty: ProduktMail[] = nowosci.map((p) => ({ nazwa: p.nazwa, cena: p.cena, zdjecie: p.zdjecie ?? null, url: `${BAZA}${urlProduktu(p)}` }));

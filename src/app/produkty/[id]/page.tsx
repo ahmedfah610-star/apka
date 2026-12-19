@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { WidokProduktu } from "@/components/WidokProduktu";
 import { KATEGORIE_LABEL, opisProduktu, type Produkt } from "@/data/produkty";
-import { katalogWidoczny, produktyPelneDb, znajdzProduktDb } from "@/lib/produktyDb";
+import { katalogWidoczny, naSprzedaz, produktyPelneDb, znajdzProduktDb } from "@/lib/produktyDb";
 import { kluczWariantu } from "@/lib/warianty";
 import { pobierzOpinie, agregat, type Opinia } from "@/lib/opinieDb";
 import { najtanszaDostawa } from "@/lib/dostawa";
@@ -51,7 +51,8 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   const p = await znajdzProduktDb(params.id);
   if (!p) return { title: "Produkt niedostępny", robots: { index: false, follow: true } };
   // Ukryta karta (wycofana albo scalona bez widocznego celu) — nie do indeksu Google.
-  const ukryta = !!p.ukryty;
+  // Całkiem wyprzedana — strona działa (link, „Powiadom mnie”), ale bez indeksu, dopóki nie wróci rozmiar.
+  const ukryta = !!p.ukryty || !naSprzedaz(p);
   const zdjecia = (p.zdjecia?.length ? p.zdjecia : p.zdjecie ? [p.zdjecie] : []).slice(0, 4);
   const opis = opisMetaProduktu(p, rozmiaryNaStanie(p).filter(Boolean));
   return {
@@ -170,7 +171,7 @@ export default async function StronaProduktu({ params }: { params: { id: string 
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(daneProduktu(p, opinie, najtanszaDostawa(dostawa)))} />
-      <WidokProduktu produkt={p} wszystkie={wszystkie} rodzinaPelna={rodzinaPelna} />
+      <WidokProduktu produkt={p} wszystkie={wszystkie.filter(naSprzedaz)} rodzinaPelna={rodzinaPelna.filter(naSprzedaz)} />
     </>
   );
 }

@@ -8,7 +8,7 @@ import { Newsletter } from "@/components/Newsletter";
 import { Stopka } from "@/components/Stopka";
 import { type Produkt } from "@/data/produkty";
 import { KOLEKCJE, produktyKolekcji } from "@/data/kolekcje";
-import { katalogWidoczny } from "@/lib/produktyDb";
+import { katalogNaSprzedaz } from "@/lib/produktyDb";
 import { zwinWarianty, type Zwiniety } from "@/lib/warianty";
 import { formatCena, ZAKRESY_CENY } from "@/lib/filtrowanie";
 import { kwotaTekst, najtanszaDostawa } from "@/lib/dostawa";
@@ -140,7 +140,7 @@ function Rzad({ tytul, link, linkTekst, pozycje }: { tytul: string; link: string
 }
 
 export default async function StronaGlowna() {
-  const katalog = await katalogWidoczny(); // kolejność: od najstarszego
+  const katalog = await katalogNaSprzedaz(); // kolejność: od najstarszego
   const naStanie = katalog.filter(dostepny);
   const najnowsze = [...naStanie].reverse();
   const ustawieniaDostawy = await pobierzDostawe();

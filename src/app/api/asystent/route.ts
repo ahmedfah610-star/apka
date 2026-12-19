@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { katalogWidoczny } from "@/lib/produktyDb";
+import { katalogNaSprzedaz } from "@/lib/produktyDb";
 import { pobierzDostawe } from "@/lib/dostawaDb";
 import { promocjaPrzyProduktach } from "@/lib/promocja";
 import { szacowanaDostawa } from "@/lib/dostawaTermin";
@@ -64,7 +64,7 @@ export async function POST(req: Request) {
   const strona = typeof body.strona === "string" ? body.strona.slice(0, 200) : "";
   const grupa = body.grupa === "z" ? "z" : "wymuszona";
 
-  const [katalog, ustawienia] = await Promise.all([katalogWidoczny(), pobierzDostawe()]);
+  const [katalog, ustawienia] = await Promise.all([katalogNaSprzedaz(), pobierzDostawe()]);
   const p = promocjaPrzyProduktach();
   const promo: Promo = p && p.automatyczny && p.minKoszyk === 0 ? { kod: p.kod, procent: p.procent } : null;
   const dzis = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());

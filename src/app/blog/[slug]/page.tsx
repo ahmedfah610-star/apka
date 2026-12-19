@@ -8,7 +8,7 @@ import { UdostepnijWpis } from "@/components/UdostepnijWpis";
 import { KartaProduktu } from "@/components/KartaProduktu";
 import { ARTYKULY, znajdzArtykul, polecaneDlaArtykulu, type Blok } from "@/data/blog";
 import { pasyDlaArtykulu, wybierzProdukty, type PasProduktow } from "@/lib/blogProdukty";
-import { katalogWidoczny } from "@/lib/produktyDb";
+import { katalogNaSprzedaz } from "@/lib/produktyDb";
 import { kluczWariantu, type Zwiniety } from "@/lib/warianty";
 import { BAZA_URL, NAZWA_SKLEPU, jsonLd } from "@/lib/seo";
 
@@ -118,7 +118,7 @@ export default async function Artykul({ params }: { params: { slug: string } }) 
   if (!a) notFound();
 
   // Produkty do wplecenia w treść — po sekcji o danym nagłówku; bez powtórek modeli w artykule.
-  const katalog = await katalogWidoczny();
+  const katalog = await katalogNaSprzedaz();
   const pokazane = new Set<string>();
   const pasyPoSekcji = new Map<string, { pas: PasProduktow; produkty: Zwiniety[] }[]>();
   for (const pas of pasyDlaArtykulu(a.slug)) {

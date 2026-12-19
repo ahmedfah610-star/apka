@@ -146,6 +146,15 @@ export const TAG_KATALOGU = "katalog";
  *  (lib/rewalidacja), więc godzina to tylko zabezpieczenie, a oszczędza transfer z Supabase. */
 export const katalogWidoczny = unstable_cache(katalogWidocznyZBazy, ["katalog-widoczny"], { tags: [TAG_KATALOGU], revalidate: 3600 });
 
+/** Na sprzedaż = coś jest na stanie (stan null/undefined = bez limitu). Całkiem wyprzedane produkty
+ *  znikają z list, wyszukiwarki, kolekcji, mapy strony i feedu; wracają same, gdy pojawi się rozmiar. */
+export const naSprzedaz = (p: { stan?: number | null }) => p.stan !== 0;
+
+/** Widoczny katalog bez całkiem wyprzedanych — do list i polecania (koszyk i zamówienia biorą pełny). */
+export async function katalogNaSprzedaz(): Promise<Produkt[]> {
+  return (await katalogWidoczny()).filter(naSprzedaz);
+}
+
 /** Katalog prosto z bazy, bez pamięci podręcznej — dla zamówień i płatności (ceny i stany na teraz). */
 export async function katalogWidocznySwiezy(): Promise<Produkt[]> {
   return katalogWidocznyZBazy();

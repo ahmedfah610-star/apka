@@ -120,8 +120,9 @@ export function Szukajka({ mobilna = false }: { mobilna?: boolean }) {
     if (KATALOG_CACHE) return;
     pobierzKatalog().then((k) => {
       if (k) {
-        KATALOG_CACHE = k;
-        setKatalog(k);
+        // Całkiem wyprzedane nie wyskakują w podpowiedziach (wracają, gdy pojawi się rozmiar).
+        KATALOG_CACHE = k.filter((p) => p.stan !== 0);
+        setKatalog(KATALOG_CACHE);
       }
     });
   }, []);

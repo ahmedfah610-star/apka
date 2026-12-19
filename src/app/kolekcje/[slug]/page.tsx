@@ -5,7 +5,7 @@ import { Nawigacja } from "@/components/Nawigacja";
 import { Stopka } from "@/components/Stopka";
 import { KartaProduktu } from "@/components/KartaProduktu";
 import { KOLEKCJE, znajdzKolekcje, produktyKolekcji } from "@/data/kolekcje";
-import { katalogWidoczny } from "@/lib/produktyDb";
+import { katalogNaSprzedaz } from "@/lib/produktyDb";
 import { BAZA_URL, jsonLd } from "@/lib/seo";
 import { zProgiem } from "@/lib/dostawa";
 import { pobierzDostawe } from "@/lib/dostawaDb";
@@ -31,7 +31,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const k = znajdzKolekcje(params.slug);
   if (!k) return { title: "Kolekcja" };
-  const opis = k.opis.includes("{odCeny}") ? zCena(k.opis, produktyKolekcji(await katalogWidoczny(), k)) : k.opis;
+  const opis = k.opis.includes("{odCeny}") ? zCena(k.opis, produktyKolekcji(await katalogNaSprzedaz(), k)) : k.opis;
   return {
     title: k.tytul,
     description: opis,
@@ -44,7 +44,7 @@ export default async function StronaKolekcji({ params }: { params: { slug: strin
   const kol = znajdzKolekcje(params.slug);
   if (!kol) notFound();
 
-  const [katalog, { darmowaOd }] = await Promise.all([katalogWidoczny(), pobierzDostawe()]);
+  const [katalog, { darmowaOd }] = await Promise.all([katalogNaSprzedaz(), pobierzDostawe()]);
   const faq = kol.faq.map((f) => ({ q: f.q, a: zProgiem(f.a, darmowaOd) }));
   const produkty = produktyKolekcji(katalog, kol);
   const krotko = zCena(kol.krotko, produkty);
