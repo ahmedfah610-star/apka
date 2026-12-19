@@ -22,3 +22,14 @@ export function porownajRozmiary(a: string, b: string): number {
   if (la !== lb) return la ? 1 : -1;
   return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0);
 }
+
+/**
+ * Rozmiar koszuli: kołnierzyk z Allegro (np. „41”) → „41/42”, z rozmiarem literowym w nawiasie: „41/42 (L/XL)”.
+ * Klienci szukają koszul po kołnierzyku, a litera pomaga tym, którzy znają tylko S/M/L.
+ */
+export function rozmiarKoszuli(kolnierz: string | number, litera?: string | null): string | null {
+  const n = parseInt(String(kolnierz), 10);
+  if (!Number.isFinite(n) || n < 30 || n > 60) return null;
+  const l = (litera ?? "").trim();
+  return `${n}/${n + 1}${l && !/^\d/.test(l) ? ` (${l})` : ""}`;
+}

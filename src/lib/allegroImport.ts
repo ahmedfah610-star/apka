@@ -1,7 +1,7 @@
 import { allegroGet } from "@/lib/allegro";
 import { sbService } from "@/lib/supabase";
 import { ladnaNazwa } from "@/lib/nazwa";
-import { porownajRozmiary, rozmiarDorosly } from "@/lib/rozmiary";
+import { porownajRozmiary, rozmiarDorosly, rozmiarKoszuli } from "@/lib/rozmiary";
 import { oczyscTekstOpisu } from "@/lib/opis";
 import { kluczScisly } from "@/lib/warianty";
 import { bezpiecznyHtml } from "@/lib/bezpiecznyHtml";
@@ -224,7 +224,11 @@ export function mapujOferte(o: any): OfertaZmapowana {
   // Galeria = zdjęcia produktu; grafiki z opisu zostają w opisHtml (nie zaśmiecają galerii).
   const zdjecia = [...new Set(zdjeciaGlowne)];
 
-  const rozmiar = wartosciParametru(param(o, "rozmiar"))[0] ?? null;
+  // Koszule mają na Allegro dwa rozmiary: literowy („Rozmiar”) i „Rozmiar kołnierzyka” — w sklepie liczy się
+  // kołnierzyk („41/42 (L/XL)”), bo dwa kołnierzyki potrafią mieć tę samą literę (40 i 41 → „L”).
+  const literowy = wartosciParametru(param(o, "rozmiar"))[0] ?? null;
+  const kolnierz = wartosciParametru(param(o, "rozmiar kołnierzyka", "rozmiar kolnierzyka", "obwód szyi"))[0] ?? null;
+  const rozmiar = (kolnierz && rozmiarKoszuli(kolnierz, literowy !== kolnierz ? literowy : null)) || literowy;
   const barwa = wartosciParametru(param(o, "kolor"))[0] ?? null;
   const odcien = wartosciParametru(param(o, "odcień", "odcien"))[0] ?? null;
   const kolor = barwa ? (odcien && odcien.toLowerCase() !== barwa.toLowerCase() ? `${barwa} (${odcien})` : barwa) : null;
@@ -626,4 +630,33 @@ export async function importujStrone(offset: number, limit = 8, tylkoAktywne = t
     }
   }
   return { ok: true, pobrano: partia.length, zapisano, pominiete, bledy, koniec: partia.length < limit, blad: bledy ? pierwszyBlad : undefined };
+}
+
+/**
+ * Przelicza rozmiary produktu na nowo z jego ofert Allegro (np. koszule: litery → kołnierzyki).
+ * Ustawia rozmiar w powiązaniach ofert oraz rozmiary, stany i opisy rozmiarów produktu. Tylko odczyt z Allegro.
+ */
+export async function przeliczRozmiaryZAllegro(sb: any, pid: string): Promise<{ ok: boolean; rozmiary?: string[]; stany?: Record<string, number>; blad?: string }> {
+  const { data: powiazania } = await sb.from("allegro_oferty").select("oferta_id").eq("produkt_id", pid).limit(60);
+  if (!powiazania?.length) return { ok: false, blad: "Produkt nie ma powiązanych ofert Allegro." };
+  const stany: Record<string, number> = {};
+  const opisy: Record<string, string> = {};
+  for (const r of powiazania as { oferta_id: string }[]) {
+    const o = await szczegoly(String(r.oferta_id));
+    const m = mapujOferte(o);
+    if (!m.rozmiar) return { ok: false, blad: `Oferta ${r.oferta_id} nie ma rozmiaru — przerywam, nic nie zmieniono.` };
+    const aktywna = o?.publication?.status === "ACTIVE";
+    stany[m.rozmiar] = Math.max(stany[m.rozmiar] ?? 0, aktywna ? m.sztuk : 0);
+    const html = (m.wiersz.opis_rozmiary as Record<string, string> | null)?.[m.rozmiar];
+    if (html) opisy[m.rozmiar] = html;
+    await sb.from("allegro_oferty").update({ rozmiar: m.rozmiar, ostatni_stan: aktywna ? m.sztuk : 0 }).eq("oferta_id", r.oferta_id);
+  }
+  const rozmiary = Object.keys(stany).sort(porownajRozmiary);
+  const stan = Object.values(stany).reduce((a, b) => a + b, 0);
+  const { error } = await sb
+    .from("produkty")
+    .update({ rozmiary, stan_rozmiary: stany, stan, ...(Object.keys(opisy).length ? { opis_rozmiary: opisy } : {}) })
+    .eq("id", pid);
+  if (error) return { ok: false, blad: error.message };
+  return { ok: true, rozmiary, stany };
 }

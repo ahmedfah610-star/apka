@@ -43,6 +43,9 @@ export function maKomplet(p: Pick<Produkt, "nazwa" | "kategoria">): boolean {
 
 /** „xxl” → „2XL”, „3xl” → „3XL”, „M,” → „M”; rozmiar łączony „L/XL” rozbity na części. */
 function czesciRozmiaru(r: string): string[] {
+  // Koszula „41/42 (L/XL)” → liczy się litera w nawiasie (kołnierzyk nie pasuje do spodni ani swetrów).
+  const wNawiasie = r.match(/\(([^)]+)\)/);
+  if (wNawiasie) r = wNawiasie[1];
   return r
     .toUpperCase()
     .split(/[/\\-]/)

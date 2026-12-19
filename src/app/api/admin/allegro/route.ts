@@ -1,7 +1,7 @@
 import { czyAdmin } from "@/lib/adminAuth";
 import { zrodloAllegro } from "@/lib/allegro";
 import { allegroSkonfigurowany, stanPolaczenia, rozpocznijDevice, sprawdzDevice, allegroGet } from "@/lib/allegro";
-import { bazaNazwy, czyDamski, importujStrone, przeklasyfikuj, scalProdukty, szczegoly } from "@/lib/allegroImport";
+import { bazaNazwy, czyDamski, importujStrone, przeklasyfikuj, przeliczRozmiaryZAllegro, scalProdukty, szczegoly } from "@/lib/allegroImport";
 import { wykonajNaprawy } from "@/lib/naprawyProduktow";
 import { ladnaNazwa } from "@/lib/nazwa";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
@@ -278,6 +278,16 @@ export async function POST(req: Request) {
     return Response.json(r, { status: r.ok ? 200 : 500 });
   }
 
+  // Przeliczenie rozmiarów produktu z jego ofert Allegro (np. koszule: rozmiar według kołnierzyka).
+  if (b.akcja === "przelicz_rozmiary") {
+    const sb = sbService();
+    const ids = (b.ids ?? []).filter((x) => typeof x === "string" && /^[\w-]{3,40}$/.test(x)).slice(0, 10);
+    if (!sb || !ids.length) return Response.json({ ok: false, blad: "Brak produktów" }, { status: 400 });
+    const wyniki: Record<string, unknown> = {};
+    for (const id of ids) wyniki[id] = await przeliczRozmiaryZAllegro(sb, id).catch((e) => ({ ok: false, blad: e instanceof Error ? e.message : "błąd" }));
+    odswiezPoZmianieStanu(ids);
+    return Response.json({ ok: true, wyniki });
+  }
   if (b.akcja === "przeklasyfikuj") {
     const r = await przeklasyfikuj();
     if (r.ok) odswiezPoZmianieStanu();
