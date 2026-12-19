@@ -6,7 +6,7 @@ import { wykonajNaprawy } from "@/lib/naprawyProduktow";
 import { ladnaNazwa } from "@/lib/nazwa";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
 import { sbService } from "@/lib/supabase";
-import { ostatniRaport, synchronizujStany } from "@/lib/allegroStany";
+import { ostatniRaport, synchronizujStany, wszystkieAktywne } from "@/lib/allegroStany";
 import { kandydaciDoPobrania, pobierzPorcje, odswiezLicznikNowych } from "@/lib/allegroNowe";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +46,62 @@ export async function GET(req: Request) {
       ukryte: await licz((q) => q.eq("ukryty", true)),
       al_widoczne: await licz((q) => q.like("id", "al-%").eq("ukryty", false)),
     });
+  }
+  // Zgodność stanów 1:1 (tylko odczyt): aktywne oferty Allegro → produkt + rozmiar vs stan w sklepie.
+  if (url.searchParams.get("diag") === "zgodnosc") {
+    const sb = sbService();
+    if (!sb) return Response.json({ ok: false, blad: "Brak bazy" });
+    try {
+      const aktywne = await wszystkieAktywne();
+      const ilosc = new Map(aktywne.map((o: any) => [String(o.id), Math.max(0, Math.floor(Number(o.stock?.available) || 0))]));
+      const strony = async (q: (od: number, doo: number) => any) => {
+        const w: any[] = [];
+        for (let od = 0; od < 50000; od += 1000) {
+          const { data, error } = await q(od, od + 999);
+          if (error) throw new Error(error.message);
+          w.push(...(data ?? []));
+          if ((data ?? []).length < 1000) break;
+        }
+        return w;
+      };
+      const pow = await strony((od, doo) => sb.from("allegro_oferty").select("oferta_id, produkt_id, rozmiar").order("oferta_id").range(od, doo));
+      const prod = await strony((od, doo) => sb.from("produkty").select("id, nazwa, stan, stan_rozmiary, ukryty").eq("ukryty", false).order("id").range(od, doo));
+      // Oczekiwany stan: dla każdego rozmiaru największa ilość z aktywnych ofert (tak liczy synchronizacja).
+      const cel = new Map<string, Map<string, number>>();
+      const ofertyProduktu = new Map<string, number>();
+      let niepowiazane = 0;
+      const znane = new Set<string>();
+      for (const r of pow) {
+        znane.add(String(r.oferta_id));
+        if (!r.produkt_id) continue;
+        ofertyProduktu.set(r.produkt_id, (ofertyProduktu.get(r.produkt_id) ?? 0) + 1);
+        const n = ilosc.get(String(r.oferta_id));
+        const m = cel.get(r.produkt_id) ?? new Map<string, number>();
+        const k = r.rozmiar ?? "";
+        m.set(k, Math.max(m.get(k) ?? 0, n ?? 0));
+        cel.set(r.produkt_id, m);
+      }
+      for (const o of aktywne) if (!znane.has(String(o.id))) niepowiazane++;
+      const rozne: any[] = [];
+      const bezOfertZeStanem: any[] = [];
+      for (const p of prod) {
+        const sr = (p.stan_rozmiary ?? {}) as Record<string, number>;
+        const m = cel.get(p.id);
+        if (!m) {
+          const s = Object.keys(sr).length ? Object.values(sr).reduce((a, b) => a + (Number(b) || 0), 0) : p.stan;
+          if (s == null || Number(s) > 0) bezOfertZeStanem.push({ id: p.id, nazwa: p.nazwa, stan: s ?? "bez limitu" });
+          continue;
+        }
+        for (const r of new Set([...Object.keys(sr), ...m.keys()])) {
+          const sklep = r === "" ? Number(p.stan) || 0 : Number(sr[r]) || 0;
+          const allegro = m.get(r) ?? 0;
+          if (sklep !== allegro) rozne.push({ id: p.id, nazwa: p.nazwa, rozmiar: r || null, sklep, allegro });
+        }
+      }
+      return Response.json({ ok: true, aktywneOferty: aktywne.length, niepowiazane, produktyZOfertami: cel.size, rozne, bezOfertZeStanem });
+    } catch (e) {
+      return Response.json({ ok: false, blad: e instanceof Error ? e.message : "błąd" });
+    }
   }
   // Oferty Allegro przypięte do produktu i ich parametry rozmiaru (np. koszula: „Rozmiar” + „Rozmiar kołnierzyka”).
   if (url.searchParams.get("diag") === "rozmiary") {
