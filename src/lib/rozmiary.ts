@@ -31,5 +31,5 @@ export function rozmiarKoszuli(kolnierz: string | number, litera?: string | null
   const n = parseInt(String(kolnierz), 10);
   if (!Number.isFinite(n) || n < 30 || n > 60) return null;
   const l = (litera ?? "").trim();
-  return `${n}/${n + 1}${l && !/^\d/.test(l) ? ` (${l})` : ""}`;
+  return `${n}/${n + 1}${l && !/^\d+$/.test(l) ? ` (${l})` : ""}`; // „3XL” to litera, „41” — nie
 }

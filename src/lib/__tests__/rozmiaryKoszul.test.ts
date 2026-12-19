@@ -22,6 +22,9 @@ describe("rozmiary koszul według kołnierzyka", () => {
     expect(rozmiarKoszuli(38, "S")).toBe("38/39 (S)");
     expect(rozmiarKoszuli("45", null)).toBe("45/46");
     expect(rozmiarKoszuli("abc", "S")).toBeNull();
+    expect(rozmiarKoszuli("46", "3XL")).toBe("46/47 (3XL)");
+    expect(rozmiarKoszuli("45", "2XL/3XL")).toBe("45/46 (2XL/3XL)");
+    expect(rozmiarKoszuli("41", "41")).toBe("41/42");
   });
 
   it("import: oferta koszuli dostaje rozmiar kołnierzyka, zwykła oferta — jak dotąd", () => {
