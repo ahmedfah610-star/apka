@@ -1,7 +1,7 @@
 import { czyAdmin } from "@/lib/adminAuth";
 import { zrodloAllegro } from "@/lib/allegro";
 import { allegroSkonfigurowany, stanPolaczenia, rozpocznijDevice, sprawdzDevice, allegroGet } from "@/lib/allegro";
-import { bazaNazwy, czyDamski, importujStrone, przeklasyfikuj, scalProdukty } from "@/lib/allegroImport";
+import { bazaNazwy, czyDamski, importujStrone, przeklasyfikuj, scalProdukty, szczegoly } from "@/lib/allegroImport";
 import { wykonajNaprawy } from "@/lib/naprawyProduktow";
 import { ladnaNazwa } from "@/lib/nazwa";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
@@ -46,6 +46,31 @@ export async function GET(req: Request) {
       ukryte: await licz((q) => q.eq("ukryty", true)),
       al_widoczne: await licz((q) => q.like("id", "al-%").eq("ukryty", false)),
     });
+  }
+  // Oferty Allegro przypięte do produktu i ich parametry rozmiaru (np. koszula: „Rozmiar” + „Rozmiar kołnierzyka”).
+  if (url.searchParams.get("diag") === "rozmiary") {
+    const sb = sbService();
+    const pid = url.searchParams.get("id") ?? "";
+    if (!sb || !/^[\w-]{3,40}$/.test(pid)) return Response.json({ ok: false, blad: "Zły id" });
+    const { data } = await sb.from("allegro_oferty").select("oferta_id, rozmiar, ostatni_stan").eq("produkt_id", pid).limit(40);
+    const oferty = [];
+    for (const r of (data ?? []) as any[]) {
+      try {
+        const o: any = await szczegoly(String(r.oferta_id));
+        const params = [...((Array.isArray(o?.productSet) && o.productSet[0]?.product?.parameters) || []), ...(o?.parameters ?? [])];
+        oferty.push({
+          oferta: r.oferta_id,
+          zapisanyRozmiar: r.rozmiar,
+          ostatniStan: r.ostatni_stan,
+          status: o?.publication?.status ?? null,
+          sztuk: o?.stock?.available ?? null,
+          rozmiary: params.filter((p: any) => /rozmiar|obw[oó]d|ko[lł]nierz/i.test(String(p?.name ?? ""))).map((p: any) => ({ nazwa: p?.name, wartosci: p?.values ?? (p?.valuesLabels ?? []) })),
+        });
+      } catch (e) {
+        oferty.push({ oferta: r.oferta_id, zapisanyRozmiar: r.rozmiar, blad: e instanceof Error ? e.message.slice(0, 120) : "błąd" });
+      }
+    }
+    return Response.json({ ok: true, oferty });
   }
   if (url.searchParams.get("diag") === "oferty") {
     try {
