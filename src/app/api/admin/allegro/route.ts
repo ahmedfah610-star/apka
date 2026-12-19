@@ -102,6 +102,25 @@ export async function GET(req: Request) {
       oferty,
     });
   }
+  // Wyszukanie ofert na koncie Allegro po frazie w tytule (tylko odczyt) — np. do dopasowania ręcznych kart.
+  if (url.searchParams.get("diag") === "szukaj") {
+    const q = (url.searchParams.get("q") ?? "").slice(0, 80);
+    if (!q.trim()) return Response.json({ ok: false, blad: "Podaj frazę" });
+    try {
+      const sb = sbService();
+      const wyniki: any[] = [];
+      for (const status of ["ACTIVE", "ENDED"]) {
+        const d: any = await allegroGet(`/sale/offers?limit=100&name=${encodeURIComponent(q)}&publication.status=${status}`);
+        for (const o of d?.offers ?? []) wyniki.push({ id: o.id, nazwa: o.name, status, sztuk: o.stock?.available ?? null, cena: o.sellingMode?.price?.amount ?? null, zdjecie: o.primaryImage?.url ?? null });
+      }
+      const ids = wyniki.map((w) => String(w.id));
+      const { data } = sb && ids.length ? await sb.from("allegro_oferty").select("oferta_id, produkt_id, rozmiar").in("oferta_id", ids) : { data: [] as any[] };
+      const pow = new Map(((data ?? []) as any[]).map((r) => [String(r.oferta_id), r]));
+      return Response.json({ ok: true, oferty: wyniki.map((w) => ({ ...w, produkt: pow.get(String(w.id))?.produkt_id ?? null, rozmiar: pow.get(String(w.id))?.rozmiar ?? null })) });
+    } catch (e) {
+      return Response.json({ ok: false, blad: e instanceof Error ? e.message : "błąd" });
+    }
+  }
   if (url.searchParams.get("diag") === "oferty") {
     try {
       const all: any = await allegroGet("/sale/offers?limit=100&offset=0");

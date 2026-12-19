@@ -47,6 +47,14 @@ function czysteOpisyRozmiarow(m: unknown): Record<string, string> {
   return Object.fromEntries(Object.entries(m as Record<string, string>).map(([k, v]) => [k, oczyscHtmlOpisu(v) ?? ""]));
 }
 
+function tylkoRozmiary(rozmiary: unknown, opisy: Record<string, string> | null | undefined): Record<string, string> | null {
+  if (!opisy) return opisy ?? null;
+  const lista = Array.isArray(rozmiary) ? rozmiary.map(String) : [];
+  if (!lista.length) return opisy;
+  const wynik = Object.fromEntries(Object.entries(opisy).filter(([k]) => lista.includes(k)));
+  return Object.keys(wynik).length ? wynik : null;
+}
+
 // Tekst z HTML opisu (wyszukiwarka, feed, zapasowy opis).
 function tekstZHtml(h: string): string {
   return h.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
@@ -80,13 +88,14 @@ function zRzedu(r: any): Produkt {
     opisHtml: bezpieczny(pop.opisHtml ?? oczyscHtmlOpisu(r.opis_html)),
     // Opisy per rozmiar: poprawione w edytorze (pojedyncze rozmiary) nadpisują te z Allegro;
     // sam poprawiony opis bez rozmiarów (stary zapis) = jeden opis dla wszystkich.
-    opisRozmiary: bezpieczneOpisy(
+    // Tylko rozmiary, które produkt ma — stare klucze (np. po zmianie nazw rozmiarów) nie dublują wyboru w opisie.
+    opisRozmiary: tylkoRozmiary(r.rozmiary, bezpieczneOpisy(
       pop.opisRozmiary
         ? { ...czysteOpisyRozmiarow(r.opis_rozmiary), ...pop.opisRozmiary }
         : !pop.opisHtml && r.opis_rozmiary
         ? Object.fromEntries(Object.entries(r.opis_rozmiary as Record<string, string>).map(([k, v]) => [k, oczyscHtmlOpisu(v) ?? ""]))
         : null,
-    ),
+    )),
     kolor: pop.kolor ?? r.kolor ?? null,
     model: pop.model,
     stan: r.stan ?? undefined,
