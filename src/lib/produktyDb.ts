@@ -6,6 +6,8 @@ import { oczyscHtmlOpisu, oczyscTekstOpisu } from "@/lib/opis";
 import { przypiszRodziny } from "@/lib/warianty";
 import { bezpiecznyHtml } from "@/lib/bezpiecznyHtml";
 
+const ETYKIETY_WIEKU: Record<string, string> = { "0-2": "0-2 lata", "2-6": "2-6 lat", "6-12": "6-12 lat", dorosli: "rozmiar dorosły" };
+
 // Warstwa danych produktów. Gdy Supabase jest skonfigurowany — czyta z bazy.
 // Bez konfiguracji — fallback do katalogu z kodu (238 produktów), więc sklep
 // działa zawsze, a po podłączeniu bazy przełącza się automatycznie.
@@ -67,7 +69,8 @@ function zRzedu(r: any): Produkt {
     cena: Number(r.cena),
     kategoria: (pop.kategoria ?? r.kategoria) as Produkt["kategoria"],
     wiek: r.wiek,
-    wiekLabel: r.wiek_label,
+    // Etykieta wieku zapisana „na surowo” (np. „dorosli”) → czytelna wersja.
+    wiekLabel: !r.wiek_label || r.wiek_label === r.wiek ? (ETYKIETY_WIEKU[r.wiek] ?? r.wiek_label) : r.wiek_label,
     badge: r.badge ?? null,
     rozmiary: r.rozmiary ?? [],
     zdjecie: zdjecia[0] ?? (r.zdjecie || null),

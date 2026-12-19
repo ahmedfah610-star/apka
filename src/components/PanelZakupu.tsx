@@ -27,6 +27,8 @@ const CECHY: Record<string, string[]> = {
   niemowleta: ["Delikatna bawełna dla niemowląt", "Łatwe zakładanie i zmiana pieluszki", "Bez uciskających szwów"],
   dorosli: ["Wygodny, sportowy fason", "Miękki, ciepły materiał", "Szeroki zakres rozmiarów"],
 };
+// Elegancka koszula to nie dres — własne cechy.
+const CECHY_KOSZULI = ["Klasyczny, elegancki krój", "Mankiety zapinane na guziki", "Rozmiar według kołnierzyka (w nawiasie rozmiar literowy)"];
 
 /**
  * Galeria + panel zakupu z przełączaniem koloru W MIEJSCU (bez przeładowania
@@ -160,7 +162,7 @@ export function PanelZakupu({ warianty, startId, doKompletu = [] }: { warianty: 
         <ZapytajDoradce nazwa={p.nazwa} />
 
         <ul className="mt-2 flex flex-col gap-2 border-t border-linia pt-5 md:mt-6 md:pt-6">
-          {(CECHY[p.kategoria] ?? []).map((c) => (
+          {(/\bkoszul[aei]\b/i.test(p.nazwa) ? CECHY_KOSZULI : CECHY[p.kategoria] ?? []).map((c) => (
             <li key={c} className="flex items-start gap-2 text-[14px] text-ink-2">
               <span className="mt-2 h-1 w-1 shrink-0 bg-akcent" />
               {c}
