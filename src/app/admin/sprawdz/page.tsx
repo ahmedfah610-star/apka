@@ -337,7 +337,7 @@ export default function DoSprawdzenia() {
             </details>
           ) : null}
           <div className="mb-1 flex flex-wrap items-center gap-3">
-            <h2 className="text-[18px] font-bold">Możliwie pomieszane produkty{d.pomieszaneSprawdzone ? ` (${d.pomieszane.length})` : ""}</h2>
+            <h2 className="text-[18px] font-bold">Możliwie pomieszane produkty{d.pomieszaneSprawdzone || d.pomieszane.length ? ` (${d.pomieszane.length})` : ""}</h2>
             {!d.pomieszaneSprawdzone ? (
               <button type="button" disabled={szukam} onClick={szukajPomieszanych} className="rounded-lg border-[1.5px] border-ink px-3 py-1.5 text-[13px] font-bold disabled:opacity-50">
                 {szukam ? "Szukam…" : "Szukaj pomieszanych"}
@@ -349,7 +349,14 @@ export default function DoSprawdzenia() {
             produktem (wtedy „Rozdziel” — każda rzecz z Allegro staje się osobnym produktem, jej rozmiary razem).
           </p>
           <div className="flex flex-col gap-3">
-            {!d.pomieszaneSprawdzone ? <p className="text-[14px] text-ink-2">Kliknij „Szukaj pomieszanych”, żeby sprawdzić (czyta opisy wszystkich produktów — robimy to tylko na żądanie).</p> : d.pomieszane.length ? d.pomieszane.map((p) => <KartaPomieszanego key={p.id} p={p} onGotowe={() => usunProdukt(p.id)} />) : <p className="text-[14px] text-ink-2">✓ Nic do sprawdzenia.</p>}
+            {d.pomieszane.map((p) => <KartaPomieszanego key={p.id} p={p} onGotowe={() => usunProdukt(p.id)} />)}
+            {!d.pomieszaneSprawdzone ? (
+              <p className="text-[14px] text-ink-2">
+                {d.pomieszane.length ? "To znane przypadki do rozdzielenia. " : ""}Kliknij „Szukaj pomieszanych”, żeby poszukać kolejnych (czyta opisy wszystkich produktów — robimy to tylko na żądanie).
+              </p>
+            ) : !d.pomieszane.length ? (
+              <p className="text-[14px] text-ink-2">✓ Nic do sprawdzenia.</p>
+            ) : null}
           </div>
         </>
       ) : null}

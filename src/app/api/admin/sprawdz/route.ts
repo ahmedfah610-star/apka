@@ -83,7 +83,8 @@ export async function GET(req: Request) {
     const zrobione = await rozdzieloneId(sb);
     // Znalezione przy przeglądzie zdjęć (także te bez zdjęć w opisach rozmiarów) — zawsze na liście.
     const znane = new Set(ZNALEZIONE_PRZY_PRZEGLADZIE);
-    const brakujace = szukajPomieszanych ? ZNALEZIONE_PRZY_PRZEGLADZIE.filter((id) => !zOpisami.some((p) => p.id === id)) : [];
+    // (lekkie zapytanie po kilkudziesięciu ID — także bez klikania „Szukaj pomieszanych”)
+    const brakujace = ZNALEZIONE_PRZY_PRZEGLADZIE.filter((id) => !zOpisami.some((p) => p.id === id));
     const dodatkowe = brakujace.length
       ? ((await sb.from("produkty").select("id, nazwa, kolor, cena, rozmiary, zdjecia, opis_rozmiary").in("id", brakujace).eq("ukryty", false)).data ?? [])
       : [];
