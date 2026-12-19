@@ -1,7 +1,7 @@
 import { czyAdmin } from "@/lib/adminAuth";
 import { zrodloAllegro } from "@/lib/allegro";
 import { allegroSkonfigurowany, stanPolaczenia, rozpocznijDevice, sprawdzDevice, allegroGet } from "@/lib/allegro";
-import { bazaNazwy, czyDamski, importujStrone, przeklasyfikuj, przeliczRozmiaryZAllegro, scalProdukty, szczegoly } from "@/lib/allegroImport";
+import { bazaNazwy, czyDamski, importujStrone, mapujOferte, przeklasyfikuj, przeliczRozmiaryZAllegro, scalProdukty, szczegoly } from "@/lib/allegroImport";
 import { wykonajNaprawy } from "@/lib/naprawyProduktow";
 import { ladnaNazwa } from "@/lib/nazwa";
 import { odswiezPoZmianieStanu } from "@/lib/rewalidacja";
@@ -71,6 +71,36 @@ export async function GET(req: Request) {
       }
     }
     return Response.json({ ok: true, oferty });
+  }
+  // Opisy: sklep ↔ każda oferta Allegro produktu (tekst bez HTML) — do porównania, tylko odczyt.
+  if (url.searchParams.get("diag") === "opisy") {
+    const sb = sbService();
+    const pid = url.searchParams.get("id") ?? "";
+    if (!sb || !/^[\w-]{3,40}$/.test(pid)) return Response.json({ ok: false, blad: "Zły id" });
+    const tekst = (h: string | null | undefined) => String(h ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+    const { data: p } = await sb.from("produkty").select("opis, opis_html, opis_rozmiary, poprawki").eq("id", pid).maybeSingle();
+    const { data } = await sb.from("allegro_oferty").select("oferta_id, rozmiar").eq("produkt_id", pid).limit(40);
+    const oferty = [];
+    for (const r of (data ?? []) as any[]) {
+      try {
+        const o: any = await szczegoly(String(r.oferta_id));
+        const m = mapujOferte(o);
+        oferty.push({ oferta: r.oferta_id, rozmiar: r.rozmiar, nazwa: o?.name ?? null, opis: tekst(m.wiersz.opis_html as string) || tekst(m.wiersz.opis as string) });
+      } catch (e) {
+        oferty.push({ oferta: r.oferta_id, rozmiar: r.rozmiar, blad: e instanceof Error ? e.message.slice(0, 120) : "błąd" });
+      }
+    }
+    const rozm = (p?.opis_rozmiary ?? {}) as Record<string, string>;
+    return Response.json({
+      ok: true,
+      sklep: {
+        opis: tekst((p as any)?.opis_html) || tekst((p as any)?.opis),
+        poprawkaOpisu: (p as any)?.poprawki?.opisHtml ? tekst((p as any).poprawki.opisHtml) : null,
+        poprawioneRozmiary: Object.keys((p as any)?.poprawki?.opisRozmiary ?? {}),
+        opisyRozmiarow: Object.fromEntries(Object.entries(rozm).map(([k, v]) => [k, tekst(v)])),
+      },
+      oferty,
+    });
   }
   if (url.searchParams.get("diag") === "oferty") {
     try {
